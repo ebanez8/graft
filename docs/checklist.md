@@ -1,0 +1,46 @@
+# Development checklist
+
+Update this file as work is completed. A checked item means evidence is linked
+in the repository, not simply that implementation has begun.
+
+## Milestone 1 — Research and foundation
+
+- [x] Inspect the empty repository and local Windows toolchain.
+- [x] Map documented Codex App Server capabilities and unsupported operations.
+- [x] Validate a local app-server handshake, thread creation, and harmless streamed turn.
+- [x] Research OpenTUI runtime requirements and validate fixed-size native Windows rendering.
+- [x] Record interface observations and three layout sketches.
+- [x] Establish TypeScript, lint, formatting, and test configuration.
+- [x] Add MIT license and initial README.
+- [x] Document architecture, uncertainties, and decisions.
+- [x] Run all foundation checks and review the diff.
+
+## Milestone 2 — Codex adapter
+
+- [ ] Process lifecycle and JSONL request/response handling.
+- [ ] Initialize, create/resume threads, start turns, and stream notifications.
+- [ ] Handle server approval requests, interruption, failure, and shutdown.
+- [ ] Verify with deterministic tests and a real local Codex session.
+
+## Milestone 3 — Events and sessions
+
+- [ ] Normalize events while preserving original backend data.
+- [ ] Reduce concurrent events into one session model with stable agent IDs.
+- [ ] Build a deterministic simulated backend and graph relationship tests.
+
+## Milestone 4 — Interface exploration
+
+- [ ] Compare three distinct mock layouts at narrow and wide terminal sizes.
+- [ ] Test graph layouts, focus, scrolling, resize, and many active agents.
+- [ ] Refine reusable tokens/components and capture real terminal screenshots.
+
+## Milestones 5–10
+
+- [ ] Interactive conversation and command palette.
+- [ ] Live, navigable agent graph and inspector.
+- [ ] Manual worker orchestration with capability-aware controls.
+- [ ] Patch attribution and integrated file review.
+- [ ] Session persistence and configuration.
+- [ ] Polish, Windows validation, documentation, CI, and release preparation.
+
+See [the roadmap](roadmap.md) for acceptance criteria and sequencing.
