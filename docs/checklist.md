@@ -19,6 +19,7 @@ in the repository, not simply that implementation has begun.
 
 - [x] Add a stream-only JSONL RPC peer with deterministic framing and ID tests.
 - [x] Manage native Codex child process startup, shutdown, and unexpected exit.
+- [x] Parse supported approval requests and validate explicit response choices.
 - [ ] Process lifecycle and JSONL request/response handling.
 - [ ] Initialize, create/resume threads, start turns, and stream notifications.
 - [ ] Handle server approval requests, interruption, failure, and shutdown.

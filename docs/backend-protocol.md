@@ -38,6 +38,12 @@ describes approval requests initiated by the server. Graft must answer them
 using the request ID and clear a pending request when resolved. Graft should
 leave approval policy to the user's Codex configuration.
 
+The installed 0.177.1 schema distinguishes command/file replies of
+`{decision}` from permission replies of `{permissions,scope}`. Graft's approval
+mapper accepts only explicit choices. It can grant the entire requested network
+or file-system permission profile for a turn or session, or grant nothing.
+Partial grants and command policy amendment variants are not exposed yet.
+
 ## Local probe
 
 `npm.cmd run experiment:codex -- --thread` succeeded on 2026-12-11 with Codex
