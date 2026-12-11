@@ -44,8 +44,12 @@ describe("JsonlRpcPeer", () => {
   });
 
   it("keeps server request IDs separate from client response IDs", async () => {
+    const requestIds: Array<number | string> = [];
     const { peer, sent, receive } = connection({
-      onServerRequest: async () => ({ decision: "decline" }),
+      onServerRequest: async (id) => {
+        requestIds.push(id);
+        return { decision: "decline" };
+      },
     });
     const pending = peer.request("turn/start", {});
     receive({
@@ -54,6 +58,7 @@ describe("JsonlRpcPeer", () => {
       params: {},
     });
     await new Promise<void>((resolve) => queueMicrotask(resolve));
+    expect(requestIds).toEqual([1]);
     expect(sent[1]).toEqual({ id: 1, result: { decision: "decline" } });
     receive({ id: 1, result: { turn: { id: "turn-1" } } });
     await expect(pending).resolves.toEqual({ turn: { id: "turn-1" } });

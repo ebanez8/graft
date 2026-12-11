@@ -1,7 +1,7 @@
 import type { Readable, Writable } from "node:stream";
 import { createInterface } from "node:readline";
 
-type RequestId = number | string;
+export type RequestId = number | string;
 type JsonObject = Record<string, unknown>;
 
 export class RpcResponseError extends Error {
@@ -18,6 +18,7 @@ export class RpcResponseError extends Error {
 export interface JsonlRpcHandlers {
   onNotification?: (method: string, params: unknown) => void;
   onServerRequest?: (
+    id: RequestId,
     method: string,
     params: unknown,
   ) => Promise<unknown> | unknown;
@@ -48,7 +49,7 @@ export class JsonlRpcPeer {
   constructor(
     private readonly input: Writable,
     output: Readable,
-    private readonly handlers: JsonlRpcHandlers = {},
+    private handlers: JsonlRpcHandlers = {},
   ) {
     this.lines = createInterface({ input: output });
     this.lines.on("line", (line) => this.receive(line));
@@ -57,6 +58,10 @@ export class JsonlRpcPeer {
     );
     output.on("error", (error) => this.fail(error));
     input.on("error", (error) => this.fail(error));
+  }
+
+  setHandlers(handlers: JsonlRpcHandlers): void {
+    this.handlers = handlers;
   }
 
   request(
@@ -94,6 +99,10 @@ export class JsonlRpcPeer {
   close(): void {
     this.fail(new Error("App Server connection closed"));
     this.input.end();
+  }
+
+  abort(error: Error): void {
+    this.fail(error);
   }
 
   private write(message: JsonObject): void {
@@ -174,7 +183,7 @@ export class JsonlRpcPeer {
       return;
     }
     try {
-      const result = await this.handlers.onServerRequest(method, params);
+      const result = await this.handlers.onServerRequest(id, method, params);
       if (result === undefined) {
         throw new Error("Server request handler returned no result");
       }
