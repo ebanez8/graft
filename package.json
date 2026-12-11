@@ -6,12 +6,14 @@
   "description": "An interactive terminal interface for existing AI coding agents",
   "license": "MIT",
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format:check": "prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "experiment:codex": "node --experimental-strip-types experiments/codex-handshake.ts"
+    "experiment:codex": "node --experimental-strip-types experiments/codex-handshake.ts",
+    "integration:codex": "npm run build && node scripts/integration-codex.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -61,6 +61,14 @@ access difference, not a protocol failure. The experiment is in
 were generated locally into ignored `.local/codex-schema` and confirm the
 documented request and notification names for this installed CLI.
 
+A native Windows interruption run found that `turn/start` can return its turn
+ID before `turn/started` is emitted. Sending `turn/interrupt` immediately after
+the response returned `-32600` ("no active turn to interrupt"). Graft now waits
+for `turn/started` before sending the interrupt. A repeat run received the
+interrupt response and `turn/completed` with status `interrupted`, then the
+server exited with code 0. The rejected immediate-interrupt sequence is not a
+reliable cancellation path.
+
 ## Next protocol experiments
 
 1. Extend the harmless turn probe to record exact event ordering and item IDs.

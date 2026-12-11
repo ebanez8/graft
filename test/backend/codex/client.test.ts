@@ -242,6 +242,12 @@ describe("CodexClient", () => {
     h.respond(3, { turn: { id: "turn-1" } });
     const turn = await starting;
     const interrupting = h.client.interruptTurn("thread-1", turn.turnId);
+    expect(h.sent).toHaveLength(4);
+    h.notify("turn/started", {
+      threadId: "thread-1",
+      turn: { id: "turn-1", status: "inProgress" },
+    });
+    await new Promise<void>((resolve) => queueMicrotask(resolve));
     expect(h.sent[4]).toMatchObject({
       method: "turn/interrupt",
       params: { threadId: "thread-1", turnId: "turn-1" },
@@ -255,6 +261,26 @@ describe("CodexClient", () => {
     await expect(turn.completed).resolves.toMatchObject({
       status: "interrupted",
     });
+    await h.client.disconnect();
+  });
+
+  it("does not claim interruption if the turn completes before it starts", async () => {
+    const h = harness();
+    await initialize(h);
+    await startThread(h);
+    const starting = h.client.sendPrompt("thread-1", "Quick answer");
+    h.respond(3, { turn: { id: "turn-1" } });
+    const turn = await starting;
+    const interrupting = h.client.interruptTurn("thread-1", turn.turnId);
+    h.notify("turn/completed", {
+      threadId: "thread-1",
+      turn: { id: "turn-1", status: "completed" },
+    });
+    await expect(interrupting).rejects.toThrow("completed before interruption");
+    await expect(turn.completed).resolves.toMatchObject({
+      status: "completed",
+    });
+    expect(h.sent).toHaveLength(4);
     await h.client.disconnect();
   });
 

@@ -20,10 +20,11 @@ in the repository, not simply that implementation has begun.
 - [x] Add a stream-only JSONL RPC peer with deterministic framing and ID tests.
 - [x] Manage native Codex child process startup, shutdown, and unexpected exit.
 - [x] Parse supported approval requests and validate explicit response choices.
-- [ ] Process lifecycle and JSONL request/response handling.
-- [ ] Initialize, create/resume threads, start turns, and stream notifications.
-- [ ] Handle server approval requests, interruption, failure, and shutdown.
-- [ ] Verify with deterministic tests and a real local Codex session.
+- [x] Verify start-event-aware interruption against a real Windows Codex turn.
+- [x] Process lifecycle and JSONL request/response handling.
+- [x] Initialize, create/resume/fork threads, start turns, and stream notifications.
+- [x] Handle server approval requests, interruption, failure, and shutdown.
+- [x] Verify with deterministic tests and a real local Codex session.
 
 ## Milestone 3 — Events and sessions
 

@@ -52,6 +52,12 @@ interface PendingTurn {
   reject: (error: Error) => void;
 }
 
+interface StartWaiter {
+  resolve: () => void;
+  reject: (error: Error) => void;
+  timer: ReturnType<typeof setTimeout>;
+}
+
 interface PendingApproval {
   request: ApprovalRequest;
   resolve: (result: JsonObject) => void;
@@ -111,6 +117,8 @@ export class CodexClient {
   private readonly errorListeners = new Set<(error: Error) => void>();
   private readonly pendingApprovals = new Map<RequestId, PendingApproval>();
   private readonly pendingTurns = new Map<string, PendingTurn>();
+  private readonly startedTurns = new Set<string>();
+  private readonly startWaiters = new Map<string, StartWaiter>();
   private readonly earlyCompletions = new Map<string, TurnOutcome>();
   private readonly activeThreads = new Set<string>();
   private readonly startingThreads = new Set<string>();
@@ -278,6 +286,10 @@ export class CodexClient {
     } catch (error) {
       this.activeThreads.delete(threadId);
       this.startingThreads.delete(threadId);
+      for (const candidate of this.startedTurns) {
+        if (candidate.startsWith(`${threadId}\0`))
+          this.startedTurns.delete(candidate);
+      }
       throw error;
     }
 
@@ -290,6 +302,7 @@ export class CodexClient {
     }
     if (early) {
       this.activeThreads.delete(threadId);
+      this.startedTurns.delete(key);
       return { threadId, turnId, completed: Promise.resolve(early) };
     }
     if (this.closed) {
@@ -304,6 +317,23 @@ export class CodexClient {
 
   async interruptTurn(threadId: string, turnId: string): Promise<void> {
     this.ensureReady();
+    const key = turnKey(threadId, turnId);
+    if (!this.pendingTurns.has(key))
+      throw new Error(`Turn ${turnId} is not active`);
+    if (!this.startedTurns.has(key)) {
+      if (this.startWaiters.has(key)) {
+        throw new Error(`Interruption already pending for turn ${turnId}`);
+      }
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => {
+          this.startWaiters.delete(key);
+          reject(new Error(`Timed out waiting for turn ${turnId} to start`));
+        }, 15_000);
+        this.startWaiters.set(key, { resolve, reject, timer });
+      });
+    }
+    if (!this.pendingTurns.has(key))
+      throw new Error(`Turn ${turnId} already completed`);
     await this.runtime.rpc.request("turn/interrupt", { threadId, turnId });
   }
 
@@ -326,6 +356,25 @@ export class CodexClient {
 
   private receiveNotification(method: string, params: unknown): void {
     if (
+      method === "turn/started" &&
+      isObject(params) &&
+      isObject(params.turn)
+    ) {
+      const threadId = stringOrNull(params.threadId);
+      const turnId = stringOrNull(params.turn.id);
+      if (threadId && turnId && this.activeThreads.has(threadId)) {
+        const key = turnKey(threadId, turnId);
+        this.startedTurns.add(key);
+        const waiter = this.startWaiters.get(key);
+        if (waiter) {
+          clearTimeout(waiter.timer);
+          this.startWaiters.delete(key);
+          waiter.resolve();
+        }
+      }
+    }
+
+    if (
       method === "turn/completed" &&
       isObject(params) &&
       isObject(params.turn)
@@ -341,6 +390,15 @@ export class CodexClient {
           raw: params.turn,
         };
         const key = turnKey(threadId, turnId);
+        this.startedTurns.delete(key);
+        const waiter = this.startWaiters.get(key);
+        if (waiter) {
+          clearTimeout(waiter.timer);
+          this.startWaiters.delete(key);
+          waiter.reject(
+            new Error(`Turn ${turnId} completed before interruption`),
+          );
+        }
         const pending = this.pendingTurns.get(key);
         if (pending) {
           this.pendingTurns.delete(key);
@@ -418,6 +476,12 @@ export class CodexClient {
     this.closed = true;
     for (const pending of this.pendingTurns.values()) pending.reject(error);
     this.pendingTurns.clear();
+    this.startedTurns.clear();
+    for (const waiter of this.startWaiters.values()) {
+      clearTimeout(waiter.timer);
+      waiter.reject(error);
+    }
+    this.startWaiters.clear();
     this.activeThreads.clear();
     this.startingThreads.clear();
     this.earlyCompletions.clear();

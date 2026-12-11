@@ -36,3 +36,20 @@ On native Windows with Node 25.2.1, npm 11.6.2, and Codex 0.177.1:
 The Codex handshake and OpenTUI native rendering results are recorded in
 [backend protocol](backend-protocol.md) and
 [ADR 0001](decisions/0001-runtime-and-interface.md).
+
+## Milestone 2 integration checks (2026-12-11)
+
+Run these against the installed Codex CLI after `npm.cmd install`:
+
+```powershell
+npm.cmd run integration:codex
+npm.cmd run integration:codex -- --interrupt
+```
+
+Both scripts use ignored `.local/codex-client-integration` as the workspace and
+decline any unexpected approval. On native Windows with Codex 0.177.1, the
+first check observed a streamed agent message, a completed turn, thread resume
+and fork, and app-server exit code 0. The second observed `turn/started`, an
+accepted interrupt request, `turn/completed` with `interrupted` status, and exit
+code 0. A real approval request has not yet been triggered; approval handling
+is covered by deterministic protocol tests.
