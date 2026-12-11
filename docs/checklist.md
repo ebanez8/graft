@@ -21,6 +21,7 @@ in the repository, not simply that implementation has begun.
 - [x] Manage native Codex child process startup, shutdown, and unexpected exit.
 - [x] Parse supported approval requests and validate explicit response choices.
 - [x] Verify start-event-aware interruption against a real Windows Codex turn.
+- [x] Decline a real command approval and verify matching resolution and no write.
 - [x] Process lifecycle and JSONL request/response handling.
 - [x] Initialize, create/resume/fork threads, start turns, and stream notifications.
 - [x] Handle server approval requests, interruption, failure, and shutdown.

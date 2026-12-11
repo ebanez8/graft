@@ -44,12 +44,19 @@ Run these against the installed Codex CLI after `npm.cmd install`:
 ```powershell
 npm.cmd run integration:codex
 npm.cmd run integration:codex -- --interrupt
+npm.cmd run integration:approval
 ```
 
-Both scripts use ignored `.local/codex-client-integration` as the workspace and
+The conversation and interruption checks use ignored
+`.local/codex-client-integration` as the workspace and
 decline any unexpected approval. On native Windows with Codex 0.177.1, the
 first check observed a streamed agent message, a completed turn, thread resume
 and fork, and app-server exit code 0. The second observed `turn/started`, an
 accepted interrupt request, `turn/completed` with `interrupted` status, and exit
-code 0. A real approval request has not yet been triggered; approval handling
-is covered by deterministic protocol tests.
+code 0. The approval check starts a thread with `on-request`, manual `user`
+review, and a read-only sandbox. It verifies those effective settings before
+prompting. On the same Windows environment, Codex requested command approval
+for a write to an ignored disposable directory. Graft declined; Codex emitted
+`serverRequest/resolved` for request ID 0, the turn completed, and the marker
+file was absent. This validates one command approval path. File-change and
+granular permission approvals remain covered by deterministic protocol tests.

@@ -13,7 +13,8 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "experiment:codex": "node --experimental-strip-types experiments/codex-handshake.ts",
-    "integration:codex": "npm run build && node scripts/integration-codex.mjs"
+    "integration:codex": "npm run build && node scripts/integration-codex.mjs",
+    "integration:approval": "npm run build && node scripts/integration-approval.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

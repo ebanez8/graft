@@ -7,23 +7,23 @@ installed CLI also offers version-specific TypeScript schema generation.
 
 ## Capability map
 
-| Graft operation                | Documented Codex mechanism                                                                   | Status and caveat                                                             |
-| ------------------------------ | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Start/stop runtime             | Launch `codex app-server`; close stdin / observe process exit                                | Documented launch; Windows shutdown behavior still needs testing              |
-| Initialize                     | `initialize` request, then `initialized` notification                                        | Documented and locally observed                                               |
-| New/resumed conversation       | `thread/start`, `thread/resume`                                                              | Documented; new thread locally observed                                       |
-| Fork conversation              | `thread/fork`                                                                                | Documented; local behavior untested                                           |
-| Send prompt                    | `turn/start`                                                                                 | Documented and locally observed with streamed message events                  |
-| Add input during active turn   | `turn/steer`                                                                                 | Documented; semantics need experiment                                         |
-| Interrupt                      | `turn/interrupt`; inspect `turn/completed` status                                            | Documented; local interruption untested                                       |
-| Message and tool activity      | `item/started`, `item/completed`, `item/agentMessage/delta`, command output deltas           | Documented; normalize item IDs and ordering carefully                         |
-| Native subagents               | `Thread.parentThreadId`, `collabToolCall` thread IDs                                         | Structured relationship data; completeness under real delegation needs test   |
-| Manual workers                 | New `thread/start` plus Graft-owned task/edge metadata                                       | Independent threads, not native subagents                                     |
-| Native subagent direct control | Experimental nullable `canAcceptDirectInput`                                                 | Do not enable controls without observed support                               |
-| Naming                         | `thread/name/set`                                                                            | Documented; local behavior untested                                           |
-| Approvals                      | Server requests for command execution, file changes, permissions; client response on same ID | Preserve runtime policy; test decisions and resolution ordering               |
-| File changes                   | `fileChange` items with per-file diffs; aggregate `turn/diff/updated`                        | Direct reported patches may be attributable; shell side effects are uncertain |
-| Errors/exit                    | `error` notification, failed turn, RPC errors, child process exit                            | Treat each separately; test unexpected exit                                   |
+| Graft operation                | Documented Codex mechanism                                                                   | Status and caveat                                                                       |
+| ------------------------------ | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Start/stop runtime             | Launch `codex app-server`; close stdin / observe process exit                                | Native Windows startup and graceful exit observed; forced tree kill tested with fixture |
+| Initialize                     | `initialize` request, then `initialized` notification                                        | Documented and locally observed                                                         |
+| New/resumed conversation       | `thread/start`, `thread/resume`                                                              | Both observed against native Windows Codex                                              |
+| Fork conversation              | `thread/fork`                                                                                | Observed against native Windows Codex                                                   |
+| Send prompt                    | `turn/start`                                                                                 | Documented and locally observed with streamed message events                            |
+| Add input during active turn   | `turn/steer`                                                                                 | Documented; semantics need experiment                                                   |
+| Interrupt                      | `turn/interrupt`; inspect `turn/completed` status                                            | Native Windows interruption observed after `turn/started`                               |
+| Message and tool activity      | `item/started`, `item/completed`, `item/agentMessage/delta`, command output deltas           | Documented; normalize item IDs and ordering carefully                                   |
+| Native subagents               | `Thread.parentThreadId`, `collabToolCall` thread IDs                                         | Structured relationship data; completeness under real delegation needs test             |
+| Manual workers                 | New `thread/start` plus Graft-owned task/edge metadata                                       | Independent threads, not native subagents                                               |
+| Native subagent direct control | Experimental nullable `canAcceptDirectInput`                                                 | Do not enable controls without observed support                                         |
+| Naming                         | `thread/name/set`                                                                            | Documented; local behavior untested                                                     |
+| Approvals                      | Server requests for command execution, file changes, permissions; client response on same ID | Live command decline and resolution observed; other variants fixture tested             |
+| File changes                   | `fileChange` items with per-file diffs; aggregate `turn/diff/updated`                        | Direct reported patches may be attributable; shell side effects are uncertain           |
+| Errors/exit                    | `error` notification, failed turn, RPC errors, child process exit                            | Treat each separately; test unexpected exit                                             |
 
 The [protocol `Thread` type](https://github.com/openai/codex/blob/main/codex-rs/app-server-protocol/src/protocol/v2/thread_data.rs)
 distinguishes `parentThreadId` (native subagent), `forkedFromId` (fork), and
@@ -43,6 +43,9 @@ The installed 0.177.1 schema distinguishes command/file replies of
 mapper accepts only explicit choices. It can grant the entire requested network
 or file-system permission profile for a turn or session, or grant nothing.
 Partial grants and command policy amendment variants are not exposed yet.
+The `thread/start` response exposes effective approval policy, reviewer, and
+sandbox; Graft checks these before its live approval probe because managed
+configuration may override requested settings.
 
 ## Local probe
 
@@ -69,11 +72,18 @@ interrupt response and `turn/completed` with status `interrupted`, then the
 server exited with code 0. The rejected immediate-interrupt sequence is not a
 reliable cancellation path.
 
+The native Windows approval probe requested `on-request` approval, `user`
+review, and `read-only` sandbox. The effective `thread/start` response matched
+all three. A prompt to create a harmless marker through a shell command
+produced `item/commandExecution/requestApproval` (request ID 0). Graft replied
+`decline`; a matching `serverRequest/resolved` arrived, the turn completed,
+and the file was not created. This does not validate every approval kind or
+the behavior of accepting a request.
+
 ## Next protocol experiments
 
-1. Extend the harmless turn probe to record exact event ordering and item IDs.
-2. Resume and fork the thread; verify returned identifiers and history.
-3. Interrupt a running turn and terminate the app-server process mid-turn.
-4. Trigger a harmless approval and verify request, response, and resolution.
-5. Compare native subagent events against thread relationship fields.
-6. Compare reported file patches with edits made indirectly by a shell tool.
+1. Terminate the app-server process mid-turn and verify owned-tree cleanup.
+2. Exercise file-change and granular permission approval variants against a
+   real runtime when safe and available.
+3. Compare native subagent events against thread relationship fields.
+4. Compare reported file patches with edits made indirectly by a shell tool.

@@ -26,6 +26,17 @@ export interface CodexThread {
   parentThreadId: string | null;
   forkedFromId: string | null;
   raw: JsonObject;
+  effectiveSettings: {
+    approvalPolicy: unknown;
+    approvalsReviewer: string | null;
+    sandboxType: string | null;
+  } | null;
+}
+
+export interface CodexThreadStartSettings {
+  approvalPolicy?: "on-request" | "untrusted" | "never";
+  approvalsReviewer?: "user" | "auto_review" | "guardian_subagent";
+  sandbox?: "read-only" | "workspace-write" | "danger-full-access";
 }
 
 export interface CodexNotification {
@@ -90,6 +101,18 @@ function parseThreadResponse(result: unknown): CodexThread {
     parentThreadId: stringOrNull(thread.parentThreadId),
     forkedFromId: stringOrNull(thread.forkedFromId),
     raw: thread,
+    effectiveSettings:
+      "approvalPolicy" in result ||
+      "approvalsReviewer" in result ||
+      "sandbox" in result
+        ? {
+            approvalPolicy: result.approvalPolicy,
+            approvalsReviewer: stringOrNull(result.approvalsReviewer),
+            sandboxType: isObject(result.sandbox)
+              ? stringOrNull(result.sandbox.type)
+              : null,
+          }
+        : null,
   };
 }
 
@@ -227,10 +250,13 @@ export class CodexClient {
     this.initialized = true;
   }
 
-  async startThread(cwd = this.cwd): Promise<CodexThread> {
+  async startThread(
+    cwd = this.cwd,
+    settings: CodexThreadStartSettings = {},
+  ): Promise<CodexThread> {
     this.ensureReady();
     const thread = parseThreadResponse(
-      await this.runtime.rpc.request("thread/start", { cwd }),
+      await this.runtime.rpc.request("thread/start", { cwd, ...settings }),
     );
     this.threads.set(thread.id, thread);
     return thread;

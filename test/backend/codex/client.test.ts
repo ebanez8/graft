@@ -110,6 +110,40 @@ describe("CodexClient", () => {
     await h.client.disconnect();
   });
 
+  it("requests explicit thread permission settings and reports effective settings", async () => {
+    const h = harness();
+    await initialize(h);
+    const starting = h.client.startThread("C:\\approval probe", {
+      approvalPolicy: "on-request",
+      approvalsReviewer: "user",
+      sandbox: "read-only",
+    });
+    expect(h.sent[2]).toEqual({
+      id: 2,
+      method: "thread/start",
+      params: {
+        cwd: "C:\\approval probe",
+        approvalPolicy: "on-request",
+        approvalsReviewer: "user",
+        sandbox: "read-only",
+      },
+    });
+    h.respond(2, {
+      thread: { id: "probe" },
+      approvalPolicy: "on-request",
+      approvalsReviewer: "user",
+      sandbox: { type: "readOnly", networkAccess: false },
+    });
+    await expect(starting).resolves.toMatchObject({
+      effectiveSettings: {
+        approvalPolicy: "on-request",
+        approvalsReviewer: "user",
+        sandboxType: "readOnly",
+      },
+    });
+    await h.client.disconnect();
+  });
+
   it("submits a prompt and delivers streamed notifications and final status", async () => {
     const h = harness();
     await initialize(h);
