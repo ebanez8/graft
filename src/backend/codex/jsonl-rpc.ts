@@ -23,6 +23,7 @@ export interface JsonlRpcHandlers {
     params: unknown,
   ) => Promise<unknown> | unknown;
   onProtocolError?: (error: Error) => void;
+  onClose?: (error: Error) => void;
 }
 
 interface PendingRequest {
@@ -221,5 +222,10 @@ export class JsonlRpcPeer {
     }
     this.pending.clear();
     this.lines.close();
+    try {
+      this.handlers.onClose?.(error);
+    } catch {
+      // A lifecycle observer cannot keep pending RPCs alive.
+    }
   }
 }
