@@ -21,3 +21,18 @@ PowerShell installations that block `.ps1` shims can call `.cmd` shims, such as
 Do not claim an integration is validated based on documentation alone. Record
 the local runtime version, command, and observed result in the relevant research
 note or decision record.
+
+## Milestone 1 verification (2026-12-11)
+
+On native Windows with Node 25.2.1, npm 11.6.2, and Codex 0.177.1:
+
+- `npm.cmd run typecheck`: passed.
+- `npm.cmd run lint`: passed.
+- `npm.cmd run format:check`: passed.
+- `npm.cmd test`: runner passed with no tests yet; deterministic adapter tests
+  begin in milestone 2.
+- `git diff --cached --check`: passed before the foundation commit.
+
+The Codex handshake and OpenTUI native rendering results are recorded in
+[backend protocol](backend-protocol.md) and
+[ADR 0001](decisions/0001-runtime-and-interface.md).

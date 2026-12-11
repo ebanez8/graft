@@ -1,0 +1,41 @@
+# Codex protocol probes
+
+These scripts validate uncertain App Server behavior before it enters the
+production adapter. They use the installed Codex CLI and the current directory.
+
+```powershell
+codex.cmd --version
+npm.cmd run experiment:codex
+npm.cmd run experiment:codex -- --thread
+npm.cmd run experiment:codex -- --turn
+```
+
+The default probe initializes a stdio JSONL connection and lists models. The
+`--thread` option also creates a Codex thread in the current directory; it does
+not start a turn. `--turn` starts a harmless prompt in the ignored
+`.local/codex-turn-probe` directory and prints notification method counts. A
+thread may appear in Codex's own session history. The default and `--thread`
+probes send no prompt. No probe prints model details or authentication data.
+
+Generate the installed binary's exact protocol bindings in ignored local space:
+
+```powershell
+codex.cmd app-server generate-ts --out .local/codex-schema
+```
+
+The generated files are research material; production types should reflect only
+the events and methods Graft actually consumes.
+
+## OpenTUI native render probe
+
+This probe keeps runtime and UI dependencies in ignored local space until the
+shipping runtime decision is made:
+
+```powershell
+npm.cmd install --prefix .local/opentui-probe bun @opentui/core @opentui/react react
+Copy-Item experiments/opentui-smoke.tsx .local/opentui-probe/probe.tsx
+.\.local\opentui-probe\node_modules\bun\bin\bun.exe .\.local\opentui-probe\probe.tsx
+```
+
+It captures character frames at 40 and 100 columns through OpenTUI's native
+test renderer. It is not a live Windows Terminal interaction test.

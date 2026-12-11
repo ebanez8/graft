@@ -1,0 +1,65 @@
+# Codex App Server research
+
+Research date: 2026-12-11. Local CLI: `codex-cli 0.177.1` on native Windows.
+The [official App Server documentation](https://developers.openai.com/codex/app-server/)
+describes JSON-RPC messages without a `jsonrpc` field over stdio JSONL. The
+installed CLI also offers version-specific TypeScript schema generation.
+
+## Capability map
+
+| Graft operation                | Documented Codex mechanism                                                                   | Status and caveat                                                             |
+| ------------------------------ | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Start/stop runtime             | Launch `codex app-server`; close stdin / observe process exit                                | Documented launch; Windows shutdown behavior still needs testing              |
+| Initialize                     | `initialize` request, then `initialized` notification                                        | Documented and locally observed                                               |
+| New/resumed conversation       | `thread/start`, `thread/resume`                                                              | Documented; new thread locally observed                                       |
+| Fork conversation              | `thread/fork`                                                                                | Documented; local behavior untested                                           |
+| Send prompt                    | `turn/start`                                                                                 | Documented and locally observed with streamed message events                  |
+| Add input during active turn   | `turn/steer`                                                                                 | Documented; semantics need experiment                                         |
+| Interrupt                      | `turn/interrupt`; inspect `turn/completed` status                                            | Documented; local interruption untested                                       |
+| Message and tool activity      | `item/started`, `item/completed`, `item/agentMessage/delta`, command output deltas           | Documented; normalize item IDs and ordering carefully                         |
+| Native subagents               | `Thread.parentThreadId`, `collabToolCall` thread IDs                                         | Structured relationship data; completeness under real delegation needs test   |
+| Manual workers                 | New `thread/start` plus Graft-owned task/edge metadata                                       | Independent threads, not native subagents                                     |
+| Native subagent direct control | Experimental nullable `canAcceptDirectInput`                                                 | Do not enable controls without observed support                               |
+| Naming                         | `thread/name/set`                                                                            | Documented; local behavior untested                                           |
+| Approvals                      | Server requests for command execution, file changes, permissions; client response on same ID | Preserve runtime policy; test decisions and resolution ordering               |
+| File changes                   | `fileChange` items with per-file diffs; aggregate `turn/diff/updated`                        | Direct reported patches may be attributable; shell side effects are uncertain |
+| Errors/exit                    | `error` notification, failed turn, RPC errors, child process exit                            | Treat each separately; test unexpected exit                                   |
+
+The [protocol `Thread` type](https://github.com/openai/codex/blob/main/codex-rs/app-server-protocol/src/protocol/v2/thread_data.rs)
+distinguishes `parentThreadId` (native subagent), `forkedFromId` (fork), and
+`sessionId` (tree grouping). A `collabToolCall` item carries sender and
+receiver/new-thread IDs. No documented client method was found for creating a
+native subagent beneath an arbitrary parent. Graft's manual workers therefore
+need their own relationship record. Experimental `thread/list` relationship
+filters and `canAcceptDirectInput` are not baseline capabilities.
+
+The [App Server documentation](https://developers.openai.com/codex/app-server/)
+describes approval requests initiated by the server. Graft must answer them
+using the request ID and clear a pending request when resolved. Graft should
+leave approval policy to the user's Codex configuration.
+
+## Local probe
+
+`npm.cmd run experiment:codex -- --thread` succeeded on 2026-12-11 with Codex
+0.177.1 and Node 25.2.1. It returned an initialization result, 11 models from
+`model/list`, and a thread ID. It sent no turn. The CLI emitted a trust warning
+about project-local Codex configuration; this did not prevent the handshake.
+
+`npm.cmd run experiment:codex -- --turn` also succeeded with network access in
+an ignored disposable directory. It observed `thread/started`, `turn/started`,
+`item/started`, one `item/agentMessage/delta`, `item/completed`, and a
+`turn/completed` with status `completed`. The same run inside the sandbox timed
+out after repeated Responses WebSocket connection failures. This is a network
+access difference, not a protocol failure. The experiment is in
+[experiments](../experiments/README.md). Version-specific TypeScript bindings
+were generated locally into ignored `.local/codex-schema` and confirm the
+documented request and notification names for this installed CLI.
+
+## Next protocol experiments
+
+1. Extend the harmless turn probe to record exact event ordering and item IDs.
+2. Resume and fork the thread; verify returned identifiers and history.
+3. Interrupt a running turn and terminate the app-server process mid-turn.
+4. Trigger a harmless approval and verify request, response, and resolution.
+5. Compare native subagent events against thread relationship fields.
+6. Compare reported file patches with edits made indirectly by a shell tool.
