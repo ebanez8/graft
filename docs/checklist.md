@@ -17,6 +17,7 @@ in the repository, not simply that implementation has begun.
 
 ## Milestone 2 — Codex adapter
 
+- [x] Add a stream-only JSONL RPC peer with deterministic framing and ID tests.
 - [ ] Process lifecycle and JSONL request/response handling.
 - [ ] Initialize, create/resume threads, start turns, and stream notifications.
 - [ ] Handle server approval requests, interruption, failure, and shutdown.

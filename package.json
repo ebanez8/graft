@@ -10,7 +10,7 @@
     "lint": "eslint .",
     "format:check": "prettier --check .",
     "format": "prettier --write .",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run",
     "experiment:codex": "node --experimental-strip-types experiments/codex-handshake.ts"
   },
   "devDependencies": {

@@ -7,9 +7,9 @@ is planned after the shared architecture is stable.
 
 ## Status
 
-Graft is in milestone 1: research and repository foundation. There is no
-installable `graft` command or interactive interface yet. The repository
-currently contains a protocol experiment and project planning documents.
+Milestone 1 (research and repository foundation) is complete. Milestone 2 has
+begun with a tested JSONL RPC transport. There is no installable `graft`
+command or interactive interface yet.
 
 ## Development
 
