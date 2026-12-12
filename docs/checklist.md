@@ -40,7 +40,7 @@ in the repository, not simply that implementation has begun.
 - [x] Compare three distinct OpenTUI mock layouts at 52×20 and 110×30.
 - [x] Render a parent-ordered tree and selection window with 56 agents.
 - [x] Test Tab focus, arrow selection, renderer resize, and live PTY teardown.
-- [ ] Test independent scrolling, mouse input, long transcripts, and approvals.
+- [x] Test independent scrolling, mock mouse input, 120-message output, and two simulated approvals.
 - [ ] Refine reusable tokens/components and capture real terminal screenshots.
 
 ## Milestones 5–10

@@ -138,3 +138,31 @@ restored the terminal on Ctrl+C with exit code 0. These checks do not cover
 mouse input or an actual Windows Terminal window screenshot. The prototype
 still uses a fixed small simulated conversation; longer transcripts need
 scroll and viewport behavior before the interface design is settled.
+
+## Interaction and density experiments (2026-12-11)
+
+A 120-message scenario now uses OpenTUI's ScrollBox. ArrowDown moves the
+conversation viewport while it has focus; after Tab moves focus to the graph,
+ArrowDown selects the next agent without changing the transcript position. A
+mouse wheel over the conversation changes only that viewport. Mouse clicking
+an agent row selects it and updates the inspector. These checks use OpenTUI's
+native test renderer and simulated inputs.
+
+The first long-transcript capture at 80 columns exposed a wrapping graph: a
+34-percent side pane was too narrow for names and status. The split layout now
+collapses below 96 columns. At 110 columns, compact graph labels and a scroll
+gutter keep both panes readable. This breakpoint is provisional; font and
+terminal differences still need review in a visible Windows Terminal window.
+
+A separate approval queue prototype holds two pending requests from different
+agents. At 52 columns, it stacks a request list over the selected request's
+details; at 110 columns, they sit side by side. Arrow keys and mouse select a
+request. A and D make explicit _simulated_ decisions, and the pending count
+updates. The 110-column queue leaves a large empty area, so a centered modal
+over session context is a candidate for the next iteration. No mock decision
+is sent to Codex.
+
+Renderer disposal is now wrapped in React `act()`, which removed the earlier
+cleanup warnings. The remaining interface work is to turn the promising
+patterns into reusable components, test actual terminal input and resizing in
+a visible window, and capture documentation screenshots from that surface.

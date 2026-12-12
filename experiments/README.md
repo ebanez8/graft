@@ -52,10 +52,11 @@ Copy-Item experiments/interface-prototypes.tsx .local/opentui-probe/prototypes.t
 This runs three OpenTUI React layouts against the deterministic simulated
 session at 52×20 and 110×30. It writes actual character frames from OpenTUI's
 native test renderer to ignored `.local/interface-renders`. It also checks that
-ArrowDown selects a different agent and Tab changes focus in the operations
-layout. React currently reports an `act()` cleanup warning on renderer disposal;
-the frame and interaction checks still complete. These frames are render
-artifacts, not screenshots of a live terminal window.
+ArrowDown selects a different agent, Tab changes focus, and a mouse click
+selects a graph row in the operations layout. Additional fixtures exercise a
+56-agent graph, 120-message ScrollBox, independent keyboard and wheel scrolling,
+and two simulated approvals. The frames are render artifacts, not screenshots
+of a live terminal window.
 
 For a live native Windows PTY probe:
 

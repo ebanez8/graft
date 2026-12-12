@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
-import { act, useState, type ReactNode } from "react";
+import { act, useRef, useState, type ReactNode } from "react";
+import type { ScrollBoxRenderable } from "@opentui/core";
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
 import { testRender } from "@opentui/react/test-utils";
 import { writeFile, mkdir } from "node:fs/promises";
@@ -99,12 +100,14 @@ function AgentRows({
   limit = 10,
   rows = graphRows,
   sourceGraph = graph,
+  onSelect,
 }: {
   selected: number;
   compact?: boolean;
   limit?: number;
   rows?: typeof graphRows;
   sourceGraph?: typeof graph;
+  onSelect?: (index: number) => void;
 }) {
   const start = Math.max(
     0,
@@ -134,6 +137,7 @@ function AgentRows({
           <text
             key={agent.id}
             fg={index + start === selected ? palette.accent : palette.text}
+            onMouseDown={() => onSelect?.(index + start)}
           >
             {line}
           </text>
@@ -294,7 +298,7 @@ export function Prototype({ variant }: { variant: Variant }) {
       setSelected((current) => Math.max(current - 1, 0));
   });
 
-  const narrow = width < 70;
+  const narrow = width < 96;
   const header = (
     <box
       style={{
@@ -345,7 +349,14 @@ export function Prototype({ variant }: { variant: Variant }) {
               {focus === "conversation" ? (
                 <Transcript />
               ) : (
-                <AgentRows selected={selected} limit={agents.length} />
+                <AgentRows
+                  selected={selected}
+                  limit={agents.length}
+                  onSelect={(index) => {
+                    setSelected(index);
+                    setFocus("graph");
+                  }}
+                />
               )}
             </Panel>
             <box style={{ height: 1, paddingLeft: 1 }}>
@@ -371,7 +382,15 @@ export function Prototype({ variant }: { variant: Variant }) {
                 width="35%"
                 height="100%"
               >
-                <AgentRows selected={selected} compact limit={8} />
+                <AgentRows
+                  selected={selected}
+                  compact
+                  limit={8}
+                  onSelect={(index) => {
+                    setSelected(index);
+                    setFocus("graph");
+                  }}
+                />
               </Panel>
             </box>
             <Panel title="INSPECT" height={6}>
@@ -394,7 +413,14 @@ export function Prototype({ variant }: { variant: Variant }) {
               width={narrow ? "100%" : "44%"}
               height={narrow ? "60%" : "100%"}
             >
-              <AgentRows selected={selected} limit={12} />
+              <AgentRows
+                selected={selected}
+                limit={12}
+                onSelect={(index) => {
+                  setSelected(index);
+                  setFocus("graph");
+                }}
+              />
             </Panel>
             {narrow ? (
               <Panel
@@ -448,7 +474,14 @@ export function Prototype({ variant }: { variant: Variant }) {
             </Panel>
           ) : (
             <Panel title="AGENTS" focused height="100%">
-              <AgentRows selected={selected} limit={agents.length} />
+              <AgentRows
+                selected={selected}
+                limit={agents.length}
+                onSelect={(index) => {
+                  setSelected(index);
+                  setFocus("graph");
+                }}
+              />
             </Panel>
           )}
           <box style={{ height: 1, paddingLeft: 1 }}>
@@ -498,6 +531,7 @@ function StressGraph() {
           rows={stressRows}
           sourceGraph={stressGraph}
           selected={selected}
+          onSelect={setSelected}
           limit={Math.max(3, height - 7)}
           compact={width < 70}
         />
@@ -505,6 +539,213 @@ function StressGraph() {
       <box style={{ height: 1, paddingLeft: 1 }}>
         <text fg={palette.muted}>
           ↑↓ navigate · viewport follows selection · {width}×{height}
+        </text>
+      </box>
+    </box>
+  );
+}
+
+let longState = createSession("long-conversation");
+longState = reduceSession(longState, {
+  kind: "agent.observed",
+  sessionId: "long-conversation",
+  backend: "simulated",
+  at: "2026-01-01T12:00:00Z",
+  threadId: "main",
+  name: "Main",
+});
+for (let index = 0; index < 120; index += 1) {
+  longState = reduceSession(longState, {
+    kind: "message.completed",
+    sessionId: "long-conversation",
+    backend: "simulated",
+    at: new Date(
+      Date.parse("2026-01-01T12:00:00Z") + index * 1000,
+    ).toISOString(),
+    threadId: "main",
+    turnId: "long-turn",
+    itemId: `message-${index}`,
+    text: `Step ${String(index + 1).padStart(3, "0")} · Checking the service boundary and authorization flow.`,
+  });
+}
+const longMessages = Object.values(longState.messages);
+
+function LongConversation() {
+  const [focus, setFocus] = useState<"conversation" | "graph">("conversation");
+  const [selected, setSelected] = useState(0);
+  const transcript = useRef<ScrollBoxRenderable | null>(null);
+  useKeyboard((event) => {
+    if (event.name === "tab")
+      setFocus((current) =>
+        current === "conversation" ? "graph" : "conversation",
+      );
+    if (event.name === "down") {
+      if (focus === "conversation" && transcript.current)
+        transcript.current.scrollTop += 3;
+      else setSelected((current) => Math.min(current + 1, agents.length - 1));
+    }
+  });
+  return (
+    <box
+      style={{
+        width: "100%",
+        height: "100%",
+        flexDirection: "column",
+        backgroundColor: palette.background,
+      }}
+    >
+      <box style={{ height: 1, paddingLeft: 1 }}>
+        <text fg={palette.accent}>
+          GRAFT / LONG CONVERSATION · focus {focus} · selected{" "}
+          {agents[selected]?.id}
+        </text>
+      </box>
+      <box style={{ flexGrow: 1, flexDirection: "row", columnGap: 1 }}>
+        <Panel
+          title="CONVERSATION"
+          focused={focus === "conversation"}
+          width="65%"
+          height="100%"
+        >
+          <scrollbox
+            ref={transcript}
+            focused={focus === "conversation"}
+            scrollY
+            style={{ width: "100%", height: "100%", flexDirection: "column" }}
+          >
+            {longMessages.map((message) => (
+              <text key={message.itemId} fg={palette.text}>
+                {message.text}
+              </text>
+            ))}
+          </scrollbox>
+        </Panel>
+        <Panel
+          title="AGENTS"
+          focused={focus === "graph"}
+          width="34%"
+          height="100%"
+        >
+          <AgentRows
+            selected={selected}
+            compact
+            limit={agents.length}
+            onSelect={(index) => {
+              setSelected(index);
+              setFocus("graph");
+            }}
+          />
+        </Panel>
+      </box>
+      <box style={{ height: 1, paddingLeft: 1 }}>
+        <text fg={palette.muted}>
+          Tab switch focus · ↓ scroll conversation or select agent
+        </text>
+      </box>
+    </box>
+  );
+}
+
+const approvalEvents = createDemoEvents("approval-queue");
+const approvalCutoff = approvalEvents.findIndex(
+  (event) => event.kind === "approval.resolved",
+);
+const approvalState = approvalEvents
+  .slice(0, approvalCutoff)
+  .reduce(reduceSession, createSession("approval-queue"));
+const approvalRequests = Object.values(approvalState.approvals);
+
+function ApprovalQueue() {
+  const { width } = useTerminalDimensions();
+  const narrow = width < 96;
+  const [selected, setSelected] = useState(0);
+  const [decisions, setDecisions] = useState<
+    Record<string, "approved" | "declined">
+  >({});
+  const request = approvalRequests[selected]!;
+  const remaining = approvalRequests.filter(
+    (item) => !decisions[String(item.requestId)],
+  ).length;
+  useKeyboard((event) => {
+    if (event.name === "down")
+      setSelected((current) =>
+        Math.min(current + 1, approvalRequests.length - 1),
+      );
+    if (event.name === "up") setSelected((current) => Math.max(current - 1, 0));
+    if (event.name === "d" || event.name === "a") {
+      setDecisions((current) => ({
+        ...current,
+        [String(request.requestId)]:
+          event.name === "d" ? "declined" : "approved",
+      }));
+    }
+  });
+  const list = (
+    <Panel
+      title={`REQUESTS · ${remaining} PENDING`}
+      width={narrow ? "100%" : "40%"}
+      height={narrow ? 7 : "100%"}
+      focused
+    >
+      {approvalRequests.map((item, index) => (
+        <text
+          key={item.requestId}
+          fg={index === selected ? palette.accent : palette.text}
+          onMouseDown={() => setSelected(index)}
+        >
+          {index === selected ? "›" : " "}{" "}
+          {decisions[String(item.requestId)] ? "✓" : "!"} {item.agentId}{" "}
+          {item.kind}
+        </text>
+      ))}
+    </Panel>
+  );
+  const detail = (
+    <Panel
+      title="APPROVAL DETAIL"
+      width={narrow ? "100%" : "60%"}
+      height={narrow ? "100%" : "100%"}
+    >
+      <text fg={palette.accent}>
+        {request.agentId} · {approvalState.agents[request.agentId]?.name}
+      </text>
+      <text fg={palette.muted}>
+        {request.kind} · turn {request.turnId}
+      </text>
+      <text fg={palette.text}>{request.summary}</text>
+      <text fg={palette.warning}>
+        {decisions[String(request.requestId)]
+          ? `SIMULATED ${decisions[String(request.requestId)]}`
+          : "Awaiting your decision"}
+      </text>
+      <text fg={palette.muted}>A approve once D decline</text>
+    </Panel>
+  );
+  return (
+    <box
+      style={{
+        width: "100%",
+        height: "100%",
+        flexDirection: "column",
+        backgroundColor: palette.background,
+      }}
+    >
+      <box style={{ height: 1, paddingLeft: 1 }}>
+        <text fg={palette.accent}>GRAFT / APPROVAL QUEUE · SIMULATED</text>
+      </box>
+      <box
+        style={{
+          flexGrow: 1,
+          flexDirection: narrow ? "column" : "row",
+          columnGap: narrow ? 0 : 1,
+        }}
+      >
+        {list}
+        {detail}
+      </box>
+      <box style={{ height: 1, paddingLeft: 1 }}>
+        <text fg={palette.muted}>
+          ↑↓ select request A approve once D decline · no automatic decision
         </text>
       </box>
     </box>
@@ -571,6 +812,19 @@ if (import.meta.main) {
           if (!setup.captureCharFrame().includes("FOCUS DETAIL")) {
             throw new Error("Tab did not move focus to agent detail");
           }
+          const beforeClick = setup.captureCharFrame().split("\n");
+          const testRow = beforeClick.findIndex((line) =>
+            line.includes("A004 Tests"),
+          );
+          if (testRow < 0)
+            throw new Error("Tests agent is not visible for mouse selection");
+          await act(async () => {
+            await setup.mockMouse.click(17, testRow);
+          });
+          await setup.flush();
+          if (!setup.captureCharFrame().includes("A004 Tests · approval")) {
+            throw new Error("Mouse click did not select Tests");
+          }
           setup.resize(52, 20);
           await setup.flush();
           const resizedFrame = setup.captureCharFrame();
@@ -600,7 +854,9 @@ if (import.meta.main) {
           await writeFile(resolve(outputDir, "focus-agents.txt"), agentsFrame);
         }
       } finally {
-        await setup.dispose();
+        await act(async () => {
+          await setup.dispose();
+        });
       }
     }
   }
@@ -622,6 +878,96 @@ if (import.meta.main) {
       `graph stress 56 agents: ${resolve(outputDir, "graph-56-narrow.txt")}\n${narrow}`,
     );
   } finally {
-    await stress.dispose();
+    await act(async () => {
+      await stress.dispose();
+    });
+  }
+
+  const long = await testRender(<LongConversation />, {
+    width: 110,
+    height: 30,
+  });
+  try {
+    await long.renderOnce();
+    const initial = long.captureCharFrame();
+    await writeFile(
+      resolve(outputDir, "long-conversation-initial.txt"),
+      initial,
+    );
+    await act(async () => {
+      long.mockInput.pressArrow("down");
+    });
+    await long.flush();
+    const scrolled = long.captureCharFrame();
+    await writeFile(
+      resolve(outputDir, "long-conversation-scrolled.txt"),
+      scrolled,
+    );
+    if (initial === scrolled || !scrolled.includes("selected A001"))
+      throw new Error("Conversation did not scroll independently");
+    await act(async () => {
+      long.mockInput.pressTab();
+    });
+    await long.flush();
+    await act(async () => {
+      long.mockInput.pressArrow("down");
+    });
+    await long.flush();
+    const graphSelected = long.captureCharFrame();
+    if (!graphSelected.includes("selected A002"))
+      throw new Error("Graph did not receive contextual ArrowDown");
+    await act(async () => {
+      await long.mockMouse.scroll(10, 10, "down");
+    });
+    await long.flush();
+    if (long.captureCharFrame() === graphSelected)
+      throw new Error("Mouse wheel did not scroll the transcript");
+    console.log(
+      `long conversation scrolled: ${resolve(outputDir, "long-conversation-scrolled.txt")}`,
+    );
+  } finally {
+    await act(async () => {
+      await long.dispose();
+    });
+  }
+
+  for (const [width, height] of [
+    [52, 20],
+    [110, 30],
+  ]) {
+    const approvals = await testRender(<ApprovalQueue />, { width, height });
+    try {
+      await approvals.renderOnce();
+      const initial = approvals.captureCharFrame();
+      await writeFile(
+        resolve(outputDir, `approvals-${width}x${height}.txt`),
+        initial,
+      );
+      if (!initial.includes("2 PENDING"))
+        throw new Error("Approval queue lost a request");
+      await act(async () => {
+        approvals.mockInput.pressArrow("down");
+      });
+      await approvals.flush();
+      if (!approvals.captureCharFrame().includes("A004 · Tests"))
+        throw new Error("Approval selection did not change");
+      await act(async () => {
+        approvals.mockInput.pressKey("d");
+      });
+      await approvals.flush();
+      if (
+        !approvals.captureCharFrame().includes("SIMULATED declined") ||
+        !approvals.captureCharFrame().includes("1 PENDING")
+      ) {
+        throw new Error("Explicit mock decline did not update the queue");
+      }
+      console.log(
+        `approval queue ${width}x${height}: ${resolve(outputDir, `approvals-${width}x${height}.txt`)}`,
+      );
+    } finally {
+      await act(async () => {
+        await approvals.dispose();
+      });
+    }
   }
 }
