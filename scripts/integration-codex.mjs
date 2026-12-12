@@ -7,6 +7,7 @@ await mkdir(cwd, { recursive: true });
 
 const interruptMode = process.argv.includes("--interrupt");
 const counts = new Map();
+const itemTypes = new Map();
 let messageText = "";
 let approvalCount = 0;
 let client;
@@ -14,6 +15,12 @@ try {
   client = await CodexClient.connect({ cwd });
   client.subscribeNotifications(({ method, params }) => {
     counts.set(method, (counts.get(method) ?? 0) + 1);
+    if (method === "item/completed" && typeof params?.item?.type === "string") {
+      itemTypes.set(
+        params.item.type,
+        (itemTypes.get(params.item.type) ?? 0) + 1,
+      );
+    }
     if (
       method === "item/agentMessage/delta" &&
       typeof params?.delta === "string"
@@ -69,6 +76,11 @@ try {
     if (result.error) throw result.error;
     outcome = result.outcome;
   } catch (error) {
+    console.error(
+      "notifications before turn failure:",
+      Object.fromEntries(counts),
+    );
+    console.error("streamed characters before failure:", messageText.length);
     try {
       await client.interruptTurn(thread.id, turn.turnId);
     } catch {
@@ -101,6 +113,7 @@ try {
 
   if (approvalCount !== 0) throw new Error("Unexpected approval was requested");
   console.log("notifications:", Object.fromEntries(counts));
+  console.log("completed item types:", Object.fromEntries(itemTypes));
 } finally {
   if (client) {
     const exit = await client.disconnect();

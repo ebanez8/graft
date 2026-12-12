@@ -87,6 +87,15 @@ produced `item/commandExecution/requestApproval` (request ID 0). Graft replied
 and the file was not created. This does not validate every approval kind or
 the behavior of accepting a request.
 
+On 2026-12-12, a repeated harmless real turn confirmed one completed
+`userMessage` item and one completed `agentMessage` item, plus one streamed
+agent-message delta. The session controller should derive the visible user
+message from the native item event instead of appending a second local copy.
+Two default-sandbox repeats timed out after error notifications and no message
+deltas; the same probe completed when run with network access. This matches the
+earlier sandbox/network distinction. The probe now logs method and item-type
+counts on success, and non-sensitive counts on failure.
+
 ## Next protocol experiments
 
 1. Terminate the app-server process mid-turn and verify owned-tree cleanup.
