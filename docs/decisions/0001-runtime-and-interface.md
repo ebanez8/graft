@@ -1,6 +1,6 @@
 # ADR 0001: Runtime and terminal interface candidate
 
-Status: provisional, 2026-12-11.
+Status: selected for interface development, 2026-12-12; distribution pending.
 
 ## Context
 
@@ -25,6 +25,18 @@ after a native Windows OpenTUI resize, keyboard, and live terminal shutdown
 probe with a supported runtime. The fixed-size native rendering probe supports
 continued evaluation of OpenTUI. Do not add an alternative TUI library solely
 to work around the current local runtime version.
+
+## Revision after interaction probes
+
+Bun 1.4.5 and OpenTUI 0.9.17 rendered 52×20 and 110×30 layouts and a 56-agent
+graph on native Windows. The renderer handled keyboard focus, mouse selection,
+independent scrolling, and resize in the same session. A native PowerShell PTY
+probe exercised live redraw and Ctrl+C teardown. We therefore use Bun for
+interface development and put OpenTUI, React, and Bun in the project install.
+Node 25 remains suitable for TypeScript tooling and the headless Codex adapter;
+it cannot run this OpenTUI version and emits an engine warning during npm
+install. A real npm-installed `graft` executable, package size, and the Node
+26.4+ route still need validation before this is a distribution decision.
 
 ## Trade-offs and revisit trigger
 

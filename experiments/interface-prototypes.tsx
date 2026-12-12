@@ -1,17 +1,18 @@
 /** @jsxImportSource @opentui/react */
-import { act, useRef, useState, type ReactNode } from "react";
+import { act, useRef, useState } from "react";
 import type { ScrollBoxRenderable } from "@opentui/core";
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
 import { testRender } from "@opentui/react/test-utils";
 import { writeFile, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
-import { createDemoEvents } from "../../src/backend/simulated.ts";
-import { buildAgentGraph } from "../../src/session/graph.ts";
-import { graphTreeRows } from "../../src/session/graph-layout.ts";
-import { createSession, reduceSession } from "../../src/session/model.ts";
+import { createDemoEvents } from "../src/backend/simulated.ts";
+import { buildAgentGraph } from "../src/session/graph.ts";
+import { graphTreeRows } from "../src/session/graph-layout.ts";
+import { createSession, reduceSession } from "../src/session/model.ts";
+import { Panel } from "../src/ui/components/panel.tsx";
+import { palette, statusAppearance } from "../src/ui/tokens.ts";
 
-// Copy into .local/opentui-probe before running so JSX resolves the local
-// OpenTUI installation. This is a layout experiment, not the shipping UI.
+// This is a layout experiment, not the shipping UI.
 const state = createDemoEvents("interface-demo").reduce(
   reduceSession,
   createSession("interface-demo"),
@@ -26,48 +27,6 @@ const activeAgents = agents.filter((agent) =>
   ["running", "tool", "approval", "thinking"].includes(agent.status),
 ).length;
 type Variant = "conversation" | "operations" | "focus";
-
-const palette = {
-  background: "#101319",
-  panel: "#171c25",
-  border: "#38414d",
-  accent: "#83d4bd",
-  text: "#dce3e8",
-  muted: "#86939f",
-  warning: "#e0ba78",
-};
-
-function Panel({
-  title,
-  focused,
-  children,
-  width,
-  height,
-}: {
-  title: string;
-  focused?: boolean;
-  children: ReactNode;
-  width?: number | string;
-  height?: number | string;
-}) {
-  return (
-    <box
-      title={title}
-      style={{
-        border: true,
-        borderColor: focused ? palette.accent : palette.border,
-        backgroundColor: palette.panel,
-        flexDirection: "column",
-        width,
-        height,
-        paddingLeft: 1,
-        paddingRight: 1,
-      }}
-    >
-      {children}
-    </box>
-  );
-}
 
 function AgentRows({
   selected,
@@ -91,14 +50,7 @@ function AgentRows({
       {start > 0 && <text fg={palette.muted}>↑ {start} earlier agents</text>}
       {rows.slice(start, start + limit).map((row, index) => {
         const { agent, prefix } = row;
-        const marker =
-          agent.status === "completed"
-            ? "✓"
-            : agent.status === "approval"
-              ? "!"
-              : agent.status === "unknown"
-                ? "?"
-                : "●";
+        const marker = statusAppearance[agent.status].marker;
         const relation = row.parentEdge;
         const kind =
           relation?.kind === "fork"

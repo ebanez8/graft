@@ -42,6 +42,7 @@ in the repository, not simply that implementation has begun.
 - [x] Test Tab focus, arrow selection, renderer resize, and live PTY teardown.
 - [x] Test independent scrolling, mock mouse input, 120-message output, and two simulated approvals.
 - [x] Extract recorded graph relationships into tested tree rows and check branch collapse with 56 agents.
+- [x] Move renderer prototypes to root dependencies and extract typed visual tokens and panel styling.
 - [ ] Refine reusable tokens/components and capture real terminal screenshots.
 
 ## Milestones 5–10

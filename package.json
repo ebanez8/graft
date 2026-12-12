@@ -12,6 +12,8 @@
     "format:check": "prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
+    "prototype:render": "bun experiments/interface-prototypes.tsx",
+    "prototype:live": "bun experiments/interface-live.tsx",
     "experiment:codex": "node --experimental-strip-types experiments/codex-handshake.ts",
     "integration:codex": "npm run build && node scripts/integration-codex.mjs",
     "integration:approval": "npm run build && node scripts/integration-approval.mjs"
@@ -19,10 +21,17 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",
+    "@types/react": "19.2.0",
+    "bun": "1.4.5",
     "eslint": "^10.17.0",
     "prettier": "^3.10.2",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.75.0",
     "vitest": "^4.1.12"
+  },
+  "dependencies": {
+    "@opentui/core": "0.9.17",
+    "@opentui/react": "0.9.17",
+    "react": "19.3.1"
   }
 }

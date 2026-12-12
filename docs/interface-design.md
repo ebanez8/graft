@@ -182,3 +182,9 @@ The collapsed root frame is too empty to serve as a finished graph view. A
 branch summary or selected-agent detail should use that space. The same
 simulation cannot establish how native Codex subagents behave during a live
 turn, so graph controls remain capability-dependent in the application design.
+
+The first stable visual pieces now live in `src/ui`: a dark palette, explicit
+text markers for every agent status, spacing tokens, and a focus-aware panel.
+Prototype renders import these pieces from the project root, which removes the
+earlier copied dependency probe. Layout choice and the approval surface remain
+experimental; the tokens provide a common basis for comparing refinements.

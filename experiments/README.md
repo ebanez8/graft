@@ -42,11 +42,10 @@ test renderer. It is not a live Windows Terminal interaction test.
 
 ## Interface layout prototypes
 
-After installing the ignored OpenTUI probe dependencies above:
+After installing the project dependencies:
 
 ```powershell
-Copy-Item experiments/interface-prototypes.tsx .local/opentui-probe/prototypes.tsx
-.\.local\opentui-probe\node_modules\bun\bin\bun.exe .\.local\opentui-probe\prototypes.tsx
+npm.cmd run prototype:render
 ```
 
 This runs three OpenTUI React layouts against the deterministic simulated
@@ -61,8 +60,7 @@ of a live terminal window.
 For a live native Windows PTY probe:
 
 ```powershell
-Copy-Item experiments/interface-live.tsx .local/opentui-probe/live.tsx
-.\.local\opentui-probe\node_modules\bun\bin\bun.exe .\.local\opentui-probe\live.tsx --operations
+npm.cmd run prototype:live -- --operations
 ```
 
 The live probe imports the same prototype component. Ctrl+C exits. A native
