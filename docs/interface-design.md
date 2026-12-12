@@ -166,3 +166,19 @@ Renderer disposal is now wrapped in React `act()`, which removed the earlier
 cleanup warnings. The remaining interface work is to turn the promising
 patterns into reusable components, test actual terminal input and resizing in
 a visible window, and capture documentation screenshots from that surface.
+
+## Graph projection and branch navigation (2026-12-11)
+
+The graph row ordering moved into a pure `graphTreeRows` projection shared by
+the renderer prototype and session tests. It uses only recorded edges. A node
+with multiple recorded parents appears once beneath its first parent, and the
+other links remain available on that row; showing the node twice made agent
+identity and selection ambiguous. Collapsed branches retain the parent and a
+direct-child count. In the 56-agent scenario, collapsing the root hides all
+descendants and expanding it restores them. The renderer also verifies that
+selection stays visible across a wide-to-narrow resize.
+
+The collapsed root frame is too empty to serve as a finished graph view. A
+branch summary or selected-agent detail should use that space. The same
+simulation cannot establish how native Codex subagents behave during a live
+turn, so graph controls remain capability-dependent in the application design.

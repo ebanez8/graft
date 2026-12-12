@@ -7,6 +7,7 @@ import { writeFile, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createDemoEvents } from "../../src/backend/simulated.ts";
 import { buildAgentGraph } from "../../src/session/graph.ts";
+import { graphTreeRows } from "../../src/session/graph-layout.ts";
 import { createSession, reduceSession } from "../../src/session/model.ts";
 
 // Copy into .local/opentui-probe before running so JSX resolves the local
@@ -16,33 +17,7 @@ const state = createDemoEvents("interface-demo").reduce(
   createSession("interface-demo"),
 );
 const graph = buildAgentGraph(state);
-function orderedGraphRows(sourceGraph: typeof graph) {
-  const byId = new Map(sourceGraph.nodes.map((agent) => [agent.id, agent]));
-  const parent = new Map<string, string>();
-  const children = new Map<string, string[]>();
-  for (const edge of sourceGraph.edges) {
-    if (parent.has(edge.to)) continue;
-    parent.set(edge.to, edge.from);
-    children.set(edge.from, [...(children.get(edge.from) ?? []), edge.to]);
-  }
-  const rows: Array<{ agent: (typeof graph.nodes)[number]; prefix: string }> =
-    [];
-  function visit(id: string, indent: string, last: boolean, root: boolean) {
-    const agent = byId.get(id);
-    if (!agent) return;
-    rows.push({ agent, prefix: root ? "◆" : `${indent}${last ? "└" : "├"}─` });
-    const nextIndent = root ? "" : indent + (last ? "  " : "│ ");
-    const descendants = children.get(id) ?? [];
-    descendants.forEach((child, index) =>
-      visit(child, nextIndent, index === descendants.length - 1, false),
-    );
-  }
-  sourceGraph.nodes
-    .filter((agent) => !parent.has(agent.id))
-    .forEach((agent) => visit(agent.id, "", true, true));
-  return rows;
-}
-const graphRows = orderedGraphRows(graph);
+const graphRows = graphTreeRows(graph);
 const agents = graphRows.map((row) => row.agent);
 const pendingApprovals = Object.values(state.approvals).filter(
   (item) => item.state === "pending",
@@ -99,14 +74,12 @@ function AgentRows({
   compact = false,
   limit = 10,
   rows = graphRows,
-  sourceGraph = graph,
   onSelect,
 }: {
   selected: number;
   compact?: boolean;
   limit?: number;
   rows?: typeof graphRows;
-  sourceGraph?: typeof graph;
   onSelect?: (index: number) => void;
 }) {
   const start = Math.max(
@@ -116,7 +89,8 @@ function AgentRows({
   return (
     <>
       {start > 0 && <text fg={palette.muted}>↑ {start} earlier agents</text>}
-      {rows.slice(start, start + limit).map(({ agent, prefix }, index) => {
+      {rows.slice(start, start + limit).map((row, index) => {
+        const { agent, prefix } = row;
         const marker =
           agent.status === "completed"
             ? "✓"
@@ -125,14 +99,18 @@ function AgentRows({
               : agent.status === "unknown"
                 ? "?"
                 : "●";
-        const relation = sourceGraph.edges.find((edge) => edge.to === agent.id);
+        const relation = row.parentEdge;
         const kind =
           relation?.kind === "fork"
             ? " ↗"
             : relation?.kind === "native"
               ? " ◇"
               : "";
-        const line = `${index + start === selected ? "›" : " "} ${prefix} ${marker} ${agent.id} ${agent.name}${kind}${compact ? "" : `  ${agent.status}`}`;
+        const extra = row.alternateParents.length
+          ? ` +${row.alternateParents.length} links`
+          : "";
+        const collapsed = row.collapsed ? ` [${row.childCount}]` : "";
+        const line = `${index + start === selected ? "›" : " "} ${prefix} ${marker} ${agent.id} ${agent.name}${kind}${collapsed}${extra}${compact ? "" : `  ${agent.status}`}`;
         return (
           <text
             key={agent.id}
@@ -502,15 +480,26 @@ const stressState = createDemoEvents("graph-stress", 50).reduce(
   createSession("graph-stress"),
 );
 const stressGraph = buildAgentGraph(stressState);
-const stressRows = orderedGraphRows(stressGraph);
 
 function StressGraph() {
   const { width, height } = useTerminalDimensions();
   const [selected, setSelected] = useState(40);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const stressRows = graphTreeRows(stressGraph, collapsed);
   useKeyboard((event) => {
     if (event.name === "down")
       setSelected((current) => Math.min(current + 1, stressRows.length - 1));
     if (event.name === "up") setSelected((current) => Math.max(current - 1, 0));
+    if (event.name === "left" || event.name === "right") {
+      const id = stressRows[selected]?.agent.id;
+      if (!id) return;
+      setCollapsed((current) => {
+        const next = new Set(current);
+        if (event.name === "left") next.add(id);
+        else next.delete(id);
+        return next;
+      });
+    }
   });
   return (
     <box
@@ -529,7 +518,6 @@ function StressGraph() {
       <Panel title="AGENT GRAPH" height="100%" focused>
         <AgentRows
           rows={stressRows}
-          sourceGraph={stressGraph}
           selected={selected}
           onSelect={setSelected}
           limit={Math.max(3, height - 7)}
@@ -538,7 +526,7 @@ function StressGraph() {
       </Panel>
       <box style={{ height: 1, paddingLeft: 1 }}>
         <text fg={palette.muted}>
-          ↑↓ navigate · viewport follows selection · {width}×{height}
+          ↑↓ navigate · ← collapse → expand · {width}×{height}
         </text>
       </box>
     </box>
@@ -825,7 +813,9 @@ if (import.meta.main) {
           if (!setup.captureCharFrame().includes("A004 Tests · approval")) {
             throw new Error("Mouse click did not select Tests");
           }
-          setup.resize(52, 20);
+          await act(async () => {
+            setup.resize(52, 20);
+          });
           await setup.flush();
           const resizedFrame = setup.captureCharFrame();
           if (
@@ -868,12 +858,38 @@ if (import.meta.main) {
     await writeFile(resolve(outputDir, "graph-56-wide.txt"), wide);
     if (!wide.includes("›") || !wide.includes("A0"))
       throw new Error("Stress graph selection is not visible");
-    stress.resize(52, 20);
+    await act(async () => {
+      stress.resize(52, 20);
+    });
     await stress.flush();
     const narrow = stress.captureCharFrame();
     await writeFile(resolve(outputDir, "graph-56-narrow.txt"), narrow);
     if (!narrow.includes("selected") || !narrow.includes("›"))
       throw new Error("Stress graph lost selection on resize");
+    await act(async () => {
+      for (let index = 0; index < 40; index += 1)
+        stress.mockInput.pressArrow("up");
+    });
+    await stress.flush();
+    if (!stress.captureCharFrame().includes("selected A001"))
+      throw new Error("Graph navigation did not reach the root");
+    await act(async () => {
+      stress.mockInput.pressArrow("left");
+    });
+    await stress.flush();
+    const collapsedFrame = stress.captureCharFrame();
+    await writeFile(
+      resolve(outputDir, "graph-56-collapsed.txt"),
+      collapsedFrame,
+    );
+    if (!collapsedFrame.includes("[53]") || collapsedFrame.includes("A002"))
+      throw new Error("Root collapse did not hide descendants");
+    await act(async () => {
+      stress.mockInput.pressArrow("right");
+    });
+    await stress.flush();
+    if (stress.captureCharFrame().includes("[53]"))
+      throw new Error("Root expansion did not restore descendants");
     console.log(
       `graph stress 56 agents: ${resolve(outputDir, "graph-56-narrow.txt")}\n${narrow}`,
     );

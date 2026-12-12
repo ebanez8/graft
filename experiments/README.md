@@ -55,7 +55,7 @@ native test renderer to ignored `.local/interface-renders`. It also checks that
 ArrowDown selects a different agent, Tab changes focus, and a mouse click
 selects a graph row in the operations layout. Additional fixtures exercise a
 56-agent graph, 120-message ScrollBox, independent keyboard and wheel scrolling,
-and two simulated approvals. The frames are render artifacts, not screenshots
+branch collapse and expansion, and two simulated approvals. The frames are render artifacts, not screenshots
 of a live terminal window.
 
 For a live native Windows PTY probe:

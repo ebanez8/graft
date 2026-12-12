@@ -41,6 +41,7 @@ in the repository, not simply that implementation has begun.
 - [x] Render a parent-ordered tree and selection window with 56 agents.
 - [x] Test Tab focus, arrow selection, renderer resize, and live PTY teardown.
 - [x] Test independent scrolling, mock mouse input, 120-message output, and two simulated approvals.
+- [x] Extract recorded graph relationships into tested tree rows and check branch collapse with 56 agents.
 - [ ] Refine reusable tokens/components and capture real terminal screenshots.
 
 ## Milestones 5–10
