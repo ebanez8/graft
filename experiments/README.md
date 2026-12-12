@@ -70,6 +70,17 @@ npm.cmd run prototype:workspace
 It captures narrow and wide frames after panel navigation, opening the
 inspector, switching to operations mode, and entering full-screen inspection.
 
+Run the same session in a live terminal, with `--many` for 56 agents:
+
+```powershell
+npm.cmd run prototype:workspace-live
+npm.cmd run prototype:workspace-live -- --many
+```
+
+Ctrl+C exits. The integrated shell was also exercised in a native Windows
+PowerShell PTY at 80×24 with Tab, ArrowDown, I, F, and Ctrl+C. This is a live
+input and teardown check, not a Windows Terminal GUI screenshot.
+
 Compare the default tree with a paged branch-lane layout:
 
 ```powershell

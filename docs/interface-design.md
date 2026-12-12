@@ -263,3 +263,9 @@ Branch lanes are rejected as the default graph. They remain a possible focused
 overview of a small branch, where simultaneous activity matters more than
 scanning every worker. The default tree retains explicit native/fork markers,
 collapse, hidden-row counts, and selected-agent inspection.
+
+The integrated workspace was run through a native Windows PowerShell PTY at
+80×24. Tab opened the graph, ArrowDown changed the selected worker, I opened
+its inspector, F expanded it, and Ctrl+C restored the terminal with exit code 0. This verifies the shell's live keyboard path and teardown in that PTY. It
+does not replace a screenshot or resize check in a visible Windows Terminal
+window.

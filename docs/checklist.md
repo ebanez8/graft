@@ -49,6 +49,7 @@ in the repository, not simply that implementation has begun.
 - [x] Refine operations mode with recent conversation and visible active-work summaries.
 - [x] Preserve a 120-message transcript viewport across narrow panel switches.
 - [x] Compare tree and paged branch-lane graph renders with six and 56 agents.
+- [x] Exercise the integrated workspace in a native Windows PTY and verify clean teardown.
 - [ ] Refine reusable tokens/components and capture real terminal screenshots.
 
 ## Milestones 5–10
