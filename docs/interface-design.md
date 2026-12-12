@@ -113,3 +113,28 @@ agent summary there, and use B's graph/detail arrangement as an optional
 operations view. The wide conversation view needs a collapsible inspector.
 Before choosing final breakpoints or visual tokens, test 50 workers, resize in
 one renderer, and inspect color spans and a live Windows Terminal capture.
+
+## Second renderer iteration (2026-12-11)
+
+The first stacked 52-column conversation layout was rejected because it cut
+message bodies. At narrow widths, candidate A now gives the transcript its
+full height and keeps an agent and approval summary above the prompt. Tab
+switches to an actual agent view. Candidate C also switches between real
+conversation and agent tabs; its earlier hidden-graph focus state was removed.
+
+The graph now traverses recorded parent edges before rendering rows. Security
+and Review therefore appear directly beneath Authentication, with a distinct
+fork marker. A 56-agent scenario uses a selection-centered window and shows
+the number of agents above and below it. The selected worker stayed visible
+when one renderer resized from 110×30 to 52×20. The wide operations view splits
+the former mostly empty detail area into selected-agent detail and an active
+work summary. All transcript, approval, tool, and status text in these mock
+panels now comes from the shared simulated session.
+
+The native renderer's captured color spans show a muted border, a brighter
+focus border, a dark panel fill, and distinct foreground text. A live Bun run
+through a native Windows PowerShell PTY responded to ArrowDown and Tab, then
+restored the terminal on Ctrl+C with exit code 0. These checks do not cover
+mouse input or an actual Windows Terminal window screenshot. The prototype
+still uses a fixed small simulated conversation; longer transcripts need
+scroll and viewport behavior before the interface design is settled.

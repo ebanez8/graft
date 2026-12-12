@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { act, useState, type ReactNode } from "react";
-import { useKeyboard } from "@opentui/react";
+import { useKeyboard, useTerminalDimensions } from "@opentui/react";
 import { testRender } from "@opentui/react/test-utils";
 import { writeFile, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -15,7 +15,34 @@ const state = createDemoEvents("interface-demo").reduce(
   createSession("interface-demo"),
 );
 const graph = buildAgentGraph(state);
-const agents = graph.nodes;
+function orderedGraphRows(sourceGraph: typeof graph) {
+  const byId = new Map(sourceGraph.nodes.map((agent) => [agent.id, agent]));
+  const parent = new Map<string, string>();
+  const children = new Map<string, string[]>();
+  for (const edge of sourceGraph.edges) {
+    if (parent.has(edge.to)) continue;
+    parent.set(edge.to, edge.from);
+    children.set(edge.from, [...(children.get(edge.from) ?? []), edge.to]);
+  }
+  const rows: Array<{ agent: (typeof graph.nodes)[number]; prefix: string }> =
+    [];
+  function visit(id: string, indent: string, last: boolean, root: boolean) {
+    const agent = byId.get(id);
+    if (!agent) return;
+    rows.push({ agent, prefix: root ? "◆" : `${indent}${last ? "└" : "├"}─` });
+    const nextIndent = root ? "" : indent + (last ? "  " : "│ ");
+    const descendants = children.get(id) ?? [];
+    descendants.forEach((child, index) =>
+      visit(child, nextIndent, index === descendants.length - 1, false),
+    );
+  }
+  sourceGraph.nodes
+    .filter((agent) => !parent.has(agent.id))
+    .forEach((agent) => visit(agent.id, "", true, true));
+  return rows;
+}
+const graphRows = orderedGraphRows(graph);
+const agents = graphRows.map((row) => row.agent);
 const pendingApprovals = Object.values(state.approvals).filter(
   (item) => item.state === "pending",
 ).length;
@@ -70,15 +97,23 @@ function AgentRows({
   selected,
   compact = false,
   limit = 10,
+  rows = graphRows,
+  sourceGraph = graph,
 }: {
   selected: number;
   compact?: boolean;
   limit?: number;
+  rows?: typeof graphRows;
+  sourceGraph?: typeof graph;
 }) {
+  const start = Math.max(
+    0,
+    Math.min(selected - Math.floor(limit / 2), rows.length - limit),
+  );
   return (
     <>
-      {agents.slice(0, limit).map((agent, index) => {
-        const edge = graph.edges.find((item) => item.to === agent.id);
+      {start > 0 && <text fg={palette.muted}>↑ {start} earlier agents</text>}
+      {rows.slice(start, start + limit).map(({ agent, prefix }, index) => {
         const marker =
           agent.status === "completed"
             ? "✓"
@@ -87,51 +122,64 @@ function AgentRows({
               : agent.status === "unknown"
                 ? "?"
                 : "●";
-        const prefix = edge
-          ? edge.kind === "native"
-            ? "  ├"
-            : edge.kind === "fork"
-              ? "  ╰"
-              : " ├"
-          : "◆";
-        const line = `${index === selected ? "›" : " "} ${prefix} ${marker} ${agent.id} ${agent.name}${compact ? "" : `  ${agent.status}`}`;
+        const relation = sourceGraph.edges.find((edge) => edge.to === agent.id);
+        const kind =
+          relation?.kind === "fork"
+            ? " ↗"
+            : relation?.kind === "native"
+              ? " ◇"
+              : "";
+        const line = `${index + start === selected ? "›" : " "} ${prefix} ${marker} ${agent.id} ${agent.name}${kind}${compact ? "" : `  ${agent.status}`}`;
         return (
           <text
             key={agent.id}
-            fg={index === selected ? palette.accent : palette.text}
+            fg={index + start === selected ? palette.accent : palette.text}
           >
             {line}
           </text>
         );
       })}
-      {agents.length > limit && (
-        <text fg={palette.muted}> +{agents.length - limit} more agents</text>
+      {start + limit < rows.length && (
+        <text fg={palette.muted}>
+          ↓ {rows.length - start - limit} later agents
+        </text>
       )}
     </>
   );
 }
 
 function Transcript({ compact = false }: { compact?: boolean }) {
+  const messages = Object.values(state.messages).slice(0, compact ? 3 : 5);
+  const approvals = Object.values(state.approvals).filter(
+    (item) => item.state === "pending",
+  );
   return (
     <>
-      <text fg={palette.muted}>YOU · main</text>
-      <text fg={palette.text}>
-        Implement authentication across the service.
-      </text>
-      <text fg={palette.muted}>A001 · Main</text>
-      <text fg={palette.text}>
-        I split the work into authentication, data, and tests.
-      </text>
-      <text fg={palette.accent}>A003 · Database ✓</text>
-      <text fg={palette.text}>Mapping the existing schema before changes.</text>
-      {!compact && (
-        <>
-          <text fg={palette.warning}>A002 · Authentication ! approval</text>
-          <text fg={palette.text}>Modify src/auth.ts</text>
-          <text fg={palette.muted}>A005 · Security ●</text>
-          <text fg={palette.text}>Checking authorization paths…</text>
-        </>
-      )}
+      {messages.map((message) => {
+        const agent = state.agents[message.agentId];
+        const label =
+          message.role === "user" ? "YOU" : `${agent?.id} · ${agent?.name}`;
+        return (
+          <box key={message.itemId} style={{ flexDirection: "column" }}>
+            <text fg={message.role === "user" ? palette.muted : palette.accent}>
+              {label}
+            </text>
+            <text fg={palette.text}>
+              {message.text}
+              {message.completed ? "" : "…"}
+            </text>
+          </box>
+        );
+      })}
+      {!compact &&
+        approvals.map((approval) => (
+          <box key={approval.requestId} style={{ flexDirection: "column" }}>
+            <text fg={palette.warning}>
+              {approval.agentId} · approval needed
+            </text>
+            <text fg={palette.text}>{approval.summary}</text>
+          </box>
+        ))}
     </>
   );
 }
@@ -139,31 +187,102 @@ function Transcript({ compact = false }: { compact?: boolean }) {
 function Inspector({ selected }: { selected: number }) {
   const agent = agents[selected]!;
   const relation = graph.edges.find((edge) => edge.to === agent.id);
-  const runningTools = Object.values(state.tools).filter(
-    (tool) => tool.agentId === agent.id && tool.state === "running",
-  ).length;
+  const task = agent.relationships.find((item) => item.task)?.task;
+  const tools = Object.values(state.tools).filter(
+    (tool) => tool.agentId === agent.id,
+  );
   const approvals = Object.values(state.approvals).filter(
     (approval) => approval.agentId === agent.id && approval.state === "pending",
-  ).length;
+  );
+  const messages = Object.values(state.messages).filter(
+    (message) => message.agentId === agent.id && message.role === "assistant",
+  );
+  const children = graph.edges.filter((edge) => edge.from === agent.id).length;
   return (
     <>
       <text fg={palette.accent}>
         {agent.id} {agent.name} · {agent.status}
       </text>
       <text fg={palette.muted}>
-        {relation ? `${relation.kind} from ${relation.from}` : "Primary thread"}
+        {relation ? `${relation.kind} from ${relation.from}` : "Primary thread"}{" "}
+        · {children} children
       </text>
-      <text fg={palette.text}>Overview Output Tools Changes</text>
-      <text fg={palette.muted}>
-        {runningTools} tools running {approvals} approvals pending
-      </text>
+      {task && <text fg={palette.text}>{task}</text>}
+      {approvals.map((approval) => (
+        <text key={approval.requestId} fg={palette.warning}>
+          ! {approval.summary}
+        </text>
+      ))}
+      {tools.map((tool) => (
+        <text
+          key={tool.itemId}
+          fg={tool.state === "running" ? palette.accent : palette.muted}
+        >
+          {tool.state === "completed"
+            ? "✓"
+            : tool.state === "running"
+              ? "●"
+              : "×"}{" "}
+          {tool.summary}
+        </text>
+      ))}
+      {messages.map((message) => (
+        <text key={message.itemId} fg={palette.text}>
+          {message.text}
+        </text>
+      ))}
     </>
   );
 }
 
-function Prototype({ variant, width }: { variant: Variant; width: number }) {
+function ActivityOverview() {
+  const active = agents
+    .filter((agent) => ["running", "tool", "approval"].includes(agent.status))
+    .sort(
+      (left, right) =>
+        Number(right.status === "approval") -
+        Number(left.status === "approval"),
+    )
+    .slice(0, 3);
+  return (
+    <>
+      {active.map((agent) => {
+        const approval = Object.values(state.approvals).find(
+          (item) => item.agentId === agent.id && item.state === "pending",
+        );
+        const tool = Object.values(state.tools).find(
+          (item) => item.agentId === agent.id && item.state === "running",
+        );
+        const message = Object.values(state.messages).find(
+          (item) => item.agentId === agent.id && item.role === "assistant",
+        );
+        const summary =
+          approval?.summary ??
+          tool?.summary ??
+          message?.text ??
+          agent.relationships[0]?.task ??
+          "Working";
+        return (
+          <box key={agent.id} style={{ flexDirection: "column" }}>
+            <text
+              fg={
+                agent.status === "approval" ? palette.warning : palette.accent
+              }
+            >
+              {agent.status === "approval" ? "!" : "●"} {agent.id} {agent.name}
+            </text>
+            <text fg={palette.muted}> {summary}</text>
+          </box>
+        );
+      })}
+    </>
+  );
+}
+
+export function Prototype({ variant }: { variant: Variant }) {
+  const { width } = useTerminalDimensions();
   const [focus, setFocus] = useState(
-    variant === "conversation" ? "conversation" : "graph",
+    variant === "operations" ? "graph" : "conversation",
   );
   const [selected, setSelected] = useState(0);
   useKeyboard((event) => {
@@ -200,7 +319,7 @@ function Prototype({ variant, width }: { variant: Variant; width: number }) {
   const footer = (
     <box style={{ height: 1, paddingLeft: 1 }}>
       <text fg={palette.muted}>
-        {`FOCUS ${variant === "operations" && focus === "conversation" ? "DETAIL" : focus.toUpperCase()}   Tab switch focus   ↑↓ select agent   Enter inspect   Ctrl+P commands`}
+        {`FOCUS ${variant === "operations" && focus === "conversation" ? "DETAIL" : focus.toUpperCase()}   Tab switch focus   ↑↓ select agent`}
       </text>
     </box>
   );
@@ -215,56 +334,97 @@ function Prototype({ variant, width }: { variant: Variant; width: number }) {
       }}
     >
       {header}
-      {variant === "conversation" && (
-        <>
-          <box
-            style={{ flexGrow: 1, flexDirection: narrow ? "column" : "row" }}
-          >
+      {variant === "conversation" &&
+        (narrow ? (
+          <>
             <Panel
-              title="CONVERSATION"
-              focused={focus === "conversation"}
-              width={narrow ? "100%" : "65%"}
-              height={narrow ? "60%" : "100%"}
+              title={focus === "conversation" ? "CONVERSATION" : "AGENTS"}
+              focused
+              height="100%"
             >
-              <Transcript />
+              {focus === "conversation" ? (
+                <Transcript />
+              ) : (
+                <AgentRows selected={selected} limit={agents.length} />
+              )}
             </Panel>
-            <Panel
-              title="AGENTS"
-              focused={focus === "graph"}
-              width={narrow ? "100%" : "35%"}
-              height={narrow ? "40%" : "100%"}
-            >
-              <AgentRows selected={selected} compact limit={narrow ? 4 : 8} />
-            </Panel>
-          </box>
-          {!narrow && (
+            <box style={{ height: 1, paddingLeft: 1 }}>
+              <text fg={palette.warning}>
+                {agents.length} agents · ! {pendingApprovals} approval
+              </text>
+            </box>
+          </>
+        ) : (
+          <>
+            <box style={{ flexGrow: 1, flexDirection: "row", columnGap: 1 }}>
+              <Panel
+                title="CONVERSATION"
+                focused={focus === "conversation"}
+                width="64%"
+                height="100%"
+              >
+                <Transcript />
+              </Panel>
+              <Panel
+                title="AGENTS"
+                focused={focus === "graph"}
+                width="35%"
+                height="100%"
+              >
+                <AgentRows selected={selected} compact limit={8} />
+              </Panel>
+            </box>
             <Panel title="INSPECT" height={6}>
               <Inspector selected={selected} />
             </Panel>
-          )}
-        </>
-      )}
+          </>
+        ))}
       {variant === "operations" && (
         <>
           <box
-            style={{ flexGrow: 1, flexDirection: narrow ? "column" : "row" }}
+            style={{
+              flexGrow: 1,
+              flexDirection: narrow ? "column" : "row",
+              columnGap: narrow ? 0 : 1,
+            }}
           >
             <Panel
               title="AGENT GRAPH"
               focused={focus === "graph"}
-              width={narrow ? "100%" : "45%"}
+              width={narrow ? "100%" : "44%"}
               height={narrow ? "60%" : "100%"}
             >
               <AgentRows selected={selected} limit={12} />
             </Panel>
-            <Panel
-              title="AGENT DETAIL"
-              focused={focus === "conversation"}
-              width={narrow ? "100%" : "55%"}
-              height={narrow ? "40%" : "100%"}
-            >
-              <Inspector selected={selected} />
-            </Panel>
+            {narrow ? (
+              <Panel
+                title="AGENT DETAIL"
+                focused={focus === "conversation"}
+                width="100%"
+                height="40%"
+              >
+                <Inspector selected={selected} />
+              </Panel>
+            ) : (
+              <box
+                style={{
+                  width: "55%",
+                  height: "100%",
+                  flexDirection: "column",
+                }}
+              >
+                <Panel
+                  title="AGENT DETAIL"
+                  focused={focus === "conversation"}
+                  height="50%"
+                >
+                  <Inspector selected={selected} />
+                </Panel>
+                <Panel title="ACTIVE NOW" height="50%">
+                  <ActivityOverview />
+                </Panel>
+              </box>
+            )}
           </box>
           {!narrow && (
             <Panel title="MAIN CONVERSATION" height={6}>
@@ -276,12 +436,21 @@ function Prototype({ variant, width }: { variant: Variant; width: number }) {
       {variant === "focus" && (
         <>
           <box style={{ height: 1, paddingLeft: 1 }}>
-            <text fg={palette.accent}>Conversation</text>
-            <text fg={palette.muted}> Agents Changes Activity</text>
+            <text fg={palette.accent}>
+              {focus === "conversation"
+                ? "[Conversation]  Agents"
+                : "Conversation  [Agents]"}
+            </text>
           </box>
-          <Panel title="CONVERSATION" focused height="100%">
-            <Transcript />
-          </Panel>
+          {focus === "conversation" ? (
+            <Panel title="CONVERSATION" focused height="100%">
+              <Transcript />
+            </Panel>
+          ) : (
+            <Panel title="AGENTS" focused height="100%">
+              <AgentRows selected={selected} limit={agents.length} />
+            </Panel>
+          )}
           <box style={{ height: 1, paddingLeft: 1 }}>
             <text fg={palette.warning}>
               ! {pendingApprovals} approval ● {activeAgents} active agents
@@ -295,48 +464,164 @@ function Prototype({ variant, width }: { variant: Variant; width: number }) {
   );
 }
 
-const outputDir = resolve(".local/interface-renders");
-await mkdir(outputDir, { recursive: true });
-for (const variant of ["conversation", "operations", "focus"] as Variant[]) {
-  for (const [width, height] of [
-    [52, 20],
-    [110, 30],
-  ]) {
-    const setup = await testRender(
-      <Prototype variant={variant} width={width} />,
-      { width, height },
-    );
-    try {
-      await setup.renderOnce();
-      const frame = setup.captureCharFrame();
-      const target = resolve(outputDir, `${variant}-${width}x${height}.txt`);
-      await writeFile(target, frame);
-      console.log(`${variant} ${width}x${height}: ${target}\n${frame}`);
-      if (variant === "operations" && width === 110) {
-        await act(async () => {
-          setup.mockInput.pressArrow("down");
-        });
-        await setup.flush();
-        const selectedFrame = setup.captureCharFrame();
-        await writeFile(
-          resolve(outputDir, "operations-selected.txt"),
-          selectedFrame,
-        );
-        if (!selectedFrame.includes("›  ├ ● A002")) {
-          throw new Error(
-            `ArrowDown did not select the next agent: ${selectedFrame.split("\n").find((line) => line.includes("A002"))}`,
+const stressState = createDemoEvents("graph-stress", 50).reduce(
+  reduceSession,
+  createSession("graph-stress"),
+);
+const stressGraph = buildAgentGraph(stressState);
+const stressRows = orderedGraphRows(stressGraph);
+
+function StressGraph() {
+  const { width, height } = useTerminalDimensions();
+  const [selected, setSelected] = useState(40);
+  useKeyboard((event) => {
+    if (event.name === "down")
+      setSelected((current) => Math.min(current + 1, stressRows.length - 1));
+    if (event.name === "up") setSelected((current) => Math.max(current - 1, 0));
+  });
+  return (
+    <box
+      style={{
+        width: "100%",
+        height: "100%",
+        flexDirection: "column",
+        backgroundColor: palette.background,
+      }}
+    >
+      <box style={{ height: 1, paddingLeft: 1 }}>
+        <text fg={palette.accent}>
+          GRAFT / 56 AGENTS selected {stressRows[selected]?.agent.id}
+        </text>
+      </box>
+      <Panel title="AGENT GRAPH" height="100%" focused>
+        <AgentRows
+          rows={stressRows}
+          sourceGraph={stressGraph}
+          selected={selected}
+          limit={Math.max(3, height - 7)}
+          compact={width < 70}
+        />
+      </Panel>
+      <box style={{ height: 1, paddingLeft: 1 }}>
+        <text fg={palette.muted}>
+          ↑↓ navigate · viewport follows selection · {width}×{height}
+        </text>
+      </box>
+    </box>
+  );
+}
+
+if (import.meta.main) {
+  const outputDir = resolve(".local/interface-renders");
+  await mkdir(outputDir, { recursive: true });
+  for (const variant of ["conversation", "operations", "focus"] as Variant[]) {
+    for (const [width, height] of [
+      [52, 20],
+      [110, 30],
+    ]) {
+      const setup = await testRender(<Prototype variant={variant} />, {
+        width,
+        height,
+      });
+      try {
+        await setup.renderOnce();
+        const frame = setup.captureCharFrame();
+        const target = resolve(outputDir, `${variant}-${width}x${height}.txt`);
+        await writeFile(target, frame);
+        console.log(`${variant} ${width}x${height}: ${target}\n${frame}`);
+        if (variant === "operations" && width === 110) {
+          const samples = setup
+            .captureSpans()
+            .lines.slice(0, 8)
+            .map((line) =>
+              line.spans
+                .filter((span) => span.text.trim())
+                .map((span) => ({
+                  text: span.text.trim(),
+                  fg: span.fg.toString(),
+                  bg: span.bg.toString(),
+                })),
+            );
+          await writeFile(
+            resolve(outputDir, "operations-colors.json"),
+            JSON.stringify(samples, null, 2),
+          );
+          await act(async () => {
+            setup.mockInput.pressArrow("down");
+          });
+          await setup.flush();
+          const selectedFrame = setup.captureCharFrame();
+          await writeFile(
+            resolve(outputDir, "operations-selected.txt"),
+            selectedFrame,
+          );
+          if (
+            !selectedFrame
+              .split("\n")
+              .some((line) => line.includes("›") && line.includes("A002"))
+          ) {
+            throw new Error(
+              `ArrowDown did not select the next agent: ${selectedFrame.split("\n").find((line) => line.includes("A002"))}`,
+            );
+          }
+          await act(async () => {
+            setup.mockInput.pressTab();
+          });
+          await setup.flush();
+          if (!setup.captureCharFrame().includes("FOCUS DETAIL")) {
+            throw new Error("Tab did not move focus to agent detail");
+          }
+          setup.resize(52, 20);
+          await setup.flush();
+          const resizedFrame = setup.captureCharFrame();
+          if (
+            !resizedFrame.includes("GRAFT / my-project") ||
+            !resizedFrame.includes("AGENT DETAIL")
+          ) {
+            throw new Error("Operations layout did not adapt after resize");
+          }
+          await writeFile(
+            resolve(outputDir, "operations-resized.txt"),
+            resizedFrame,
           );
         }
-        await act(async () => {
-          setup.mockInput.pressTab();
-        });
-        await setup.flush();
-        if (!setup.captureCharFrame().includes("FOCUS DETAIL")) {
-          throw new Error("Tab did not move focus to agent detail");
+        if (variant === "focus" && width === 52) {
+          await act(async () => {
+            setup.mockInput.pressTab();
+          });
+          await setup.flush();
+          const agentsFrame = setup.captureCharFrame();
+          if (
+            !agentsFrame.includes("[Agents]") ||
+            !agentsFrame.includes("A005 Security")
+          ) {
+            throw new Error("Focused layout did not switch to the agent graph");
+          }
+          await writeFile(resolve(outputDir, "focus-agents.txt"), agentsFrame);
         }
+      } finally {
+        await setup.dispose();
       }
-    } finally {
-      await setup.dispose();
     }
+  }
+
+  const stress = await testRender(<StressGraph />, { width: 110, height: 30 });
+  try {
+    await stress.renderOnce();
+    const wide = stress.captureCharFrame();
+    await writeFile(resolve(outputDir, "graph-56-wide.txt"), wide);
+    if (!wide.includes("›") || !wide.includes("A0"))
+      throw new Error("Stress graph selection is not visible");
+    stress.resize(52, 20);
+    await stress.flush();
+    const narrow = stress.captureCharFrame();
+    await writeFile(resolve(outputDir, "graph-56-narrow.txt"), narrow);
+    if (!narrow.includes("selected") || !narrow.includes("›"))
+      throw new Error("Stress graph lost selection on resize");
+    console.log(
+      `graph stress 56 agents: ${resolve(outputDir, "graph-56-narrow.txt")}\n${narrow}`,
+    );
+  } finally {
+    await stress.dispose();
   }
 }

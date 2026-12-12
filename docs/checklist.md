@@ -38,7 +38,9 @@ in the repository, not simply that implementation has begun.
 ## Milestone 4 — Interface exploration
 
 - [x] Compare three distinct OpenTUI mock layouts at 52×20 and 110×30.
-- [ ] Test graph layouts, focus, scrolling, resize, and many active agents.
+- [x] Render a parent-ordered tree and selection window with 56 agents.
+- [x] Test Tab focus, arrow selection, renderer resize, and live PTY teardown.
+- [ ] Test independent scrolling, mouse input, long transcripts, and approvals.
 - [ ] Refine reusable tokens/components and capture real terminal screenshots.
 
 ## Milestones 5–10

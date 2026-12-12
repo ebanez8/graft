@@ -56,3 +56,16 @@ ArrowDown selects a different agent and Tab changes focus in the operations
 layout. React currently reports an `act()` cleanup warning on renderer disposal;
 the frame and interaction checks still complete. These frames are render
 artifacts, not screenshots of a live terminal window.
+
+For a live native Windows PTY probe:
+
+```powershell
+Copy-Item experiments/interface-live.tsx .local/opentui-probe/live.tsx
+.\.local\opentui-probe\node_modules\bun\bin\bun.exe .\.local\opentui-probe\live.tsx --operations
+```
+
+The live probe imports the same prototype component. Ctrl+C exits. A native
+PowerShell PTY run displayed the operations layout, reacted to ArrowDown and
+Tab with localized redraws, then restored the terminal and exited with code 0.
+This validates process startup, keyboard input, and teardown in that PTY; a
+Windows Terminal window screenshot and mouse behavior remain untested.
