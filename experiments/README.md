@@ -71,6 +71,8 @@ It captures narrow and wide frames after panel navigation, opening the
 inspector, switching to operations mode, and entering full-screen inspection.
 Boundary captures cover 40, 52, 96, 110, and 160 columns. A 56-agent run
 resizes from 160×40 to 40×12 while preserving the selected worker.
+An interactive fixture also checks mouse and Enter focus, shortcut-safe draft
+typing, multiline submission, and Escape from the prompt.
 
 Run the same session in a live terminal, with `--many` for 56 agents:
 

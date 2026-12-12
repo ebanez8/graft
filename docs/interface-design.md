@@ -285,3 +285,18 @@ small graph showed a count of 52 later rows. These are native renderer frames;
 font metrics and mouse behavior in a visible Windows Terminal window still
 need review. The three-column layout starts at 140 columns, based on these
 captures, and can be revisited when real sessions expose longer names.
+
+## Prompt focus in the workspace (2026-12-12)
+
+The workspace now accepts a prompt submission callback. When one is present,
+Enter or a mouse click focuses a multiline draft; Escape returns to
+the conversation. While the editor has focus, letter shortcuts such as G, C,
+I, and F are left to the textarea. Enter inserts a line and Ctrl+Enter sends.
+The demo shell still shows an explicitly unavailable input when no callback is
+provided. The renderer checked a draft containing all four shortcut letters,
+mouse and keyboard focus, multiline submission, and Escape at 110×30.
+
+The prompt panel grows to four or five rows when enabled, depending on terminal
+height. The footer changes to a short prompt-specific hint in narrow windows.
+Live Codex submission and streamed transcript updates remain the next step;
+the callback is currently exercised with a simulated receiver.

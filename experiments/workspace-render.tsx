@@ -177,4 +177,59 @@ try {
   await act(async () => many.dispose());
 }
 
+const sentPrompts: string[] = [];
+const interactive = await testRender(
+  <Workspace
+    session={session}
+    projectName="my-project"
+    backendName="Codex"
+    onPrompt={(text) => {
+      sentPrompts.push(text);
+    }}
+  />,
+  { width: 110, height: 30, kittyKeyboard: true },
+);
+try {
+  await interactive.renderOnce();
+  const promptRow = interactive
+    .captureCharFrame()
+    .split("\n")
+    .findIndex((line) => line.includes("PROMPT · Ctrl+Enter send"));
+  if (promptRow < 0) throw new Error("Prompt panel is not visible");
+  await act(async () => {
+    await interactive.mockMouse.click(5, promptRow + 1);
+  });
+  await interactive.flush();
+  if (!interactive.captureCharFrame().includes("PROMPT · Enter newline"))
+    throw new Error("Mouse click did not focus the prompt");
+  await act(async () => interactive.mockInput.pressEscape());
+  await interactive.flush();
+  await act(async () => interactive.mockInput.pressEnter());
+  await interactive.flush();
+  if (!interactive.captureCharFrame().includes("Ctrl+Enter send"))
+    throw new Error("Enter did not focus the prompt");
+  await act(async () => {
+    await interactive.mockInput.typeText("g c i f");
+    interactive.mockInput.pressEnter();
+    await interactive.mockInput.typeText("Next line");
+  });
+  await interactive.flush();
+  const draft = interactive.captureCharFrame();
+  await writeFile(resolve(outputDir, "workspace-prompt-draft.txt"), draft);
+  if (!draft.includes("g c i f") || !draft.includes("Next line"))
+    throw new Error("Prompt lost text or newline");
+  if (draft.includes("ACTIVE NOW"))
+    throw new Error("Prompt text triggered an app-wide shortcut");
+  await act(async () => interactive.mockInput.pressEnter({ ctrl: true }));
+  await interactive.flush();
+  if (sentPrompts[0] !== "g c i f\nNext line")
+    throw new Error("Workspace did not submit the multiline prompt");
+  await act(async () => interactive.mockInput.pressEscape());
+  await interactive.flush();
+  if (!interactive.captureCharFrame().includes("FOCUS CONVERSATION"))
+    throw new Error("Escape did not return from the prompt");
+} finally {
+  await act(async () => interactive.dispose());
+}
+
 console.log(`Workspace frames: ${outputDir}`);

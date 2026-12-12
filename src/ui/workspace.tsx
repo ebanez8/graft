@@ -9,22 +9,27 @@ import { AgentInspector } from "./components/agent-inspector.js";
 import { AgentTree } from "./components/agent-tree.js";
 import { ConversationView } from "./components/conversation-view.js";
 import { Panel } from "./components/panel.js";
+import { PromptEditor } from "./components/prompt-editor.js";
 import { palette, spacing } from "./tokens.js";
 
-type Focus = "conversation" | "graph" | "inspector";
+type Focus = "conversation" | "graph" | "inspector" | "prompt";
 type Mode = "workspace" | "operations";
 
 export interface WorkspaceProps {
   session: SessionState;
   projectName: string;
   backendName: string;
+  onPrompt?: (text: string) => Promise<void> | void;
+  onPromptError?: (error: Error) => void;
 }
 
-/** A session-driven workspace for interface evaluation; prompt input follows in M5. */
+/** A session-driven workspace with capability-aware prompt input. */
 export function Workspace({
   session,
   projectName,
   backendName,
+  onPrompt,
+  onPromptError,
 }: WorkspaceProps) {
   const { width, height } = useTerminalDimensions();
   const narrow = width < 96;
@@ -35,6 +40,7 @@ export function Workspace({
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const [promptError, setPromptError] = useState<string | null>(null);
   const conversation = useRef<ScrollBoxRenderable | null>(null);
   const savedConversationScroll = useRef(0);
   const attachConversation = useCallback((node: ScrollBoxRenderable | null) => {
@@ -62,6 +68,20 @@ export function Workspace({
   ).length;
 
   useKeyboard((event) => {
+    if (focus === "prompt") {
+      if (event.name === "escape") {
+        event.stopPropagation();
+        setFocus("conversation");
+      }
+      return;
+    }
+    if (onPrompt && event.name === "return") {
+      event.stopPropagation();
+      setPromptError(null);
+      setFullscreen(false);
+      setFocus("prompt");
+      return;
+    }
     if (event.name === "tab") {
       setFocus((current) => (current === "graph" ? "conversation" : "graph"));
       return;
@@ -230,19 +250,48 @@ export function Workspace({
         </>
       )}
       {!fullscreen && (
-        <box style={{ height: 3 }}>
-          <Panel title="PROMPT" height="100%">
-            <text fg={palette.muted}>❯ Demo session · input unavailable</text>
+        <box
+          style={{ height: onPrompt ? (height < 22 ? 4 : 5) : 3 }}
+          onMouseDown={() => {
+            if (onPrompt) setFocus("prompt");
+          }}
+        >
+          <Panel
+            title={onPrompt ? "PROMPT · Ctrl+Enter send" : "PROMPT"}
+            focused={focus === "prompt"}
+            height="100%"
+          >
+            {onPrompt ? (
+              <PromptEditor
+                focused={focus === "prompt"}
+                onSubmit={async (text) => {
+                  setPromptError(null);
+                  await onPrompt(text);
+                }}
+                onError={(error) => {
+                  setPromptError(error.message);
+                  onPromptError?.(error);
+                }}
+              />
+            ) : (
+              <text fg={palette.muted}>❯ Demo session · input unavailable</text>
+            )}
           </Panel>
         </box>
       )}
       <box style={{ height: 1, paddingLeft: 1 }}>
-        <text fg={palette.muted}>
-          {narrow
-            ? width < 48
-              ? "Tab panels · G graph · I detail"
-              : "Tab panels · G graph · I detail · F full"
-            : `FOCUS ${focus.toUpperCase()} · Tab panels · G operations · I detail · F full · ↑↓ ${focus === "graph" ? "select agent" : "scroll"}`}
+        <text fg={promptError ? palette.danger : palette.muted}>
+          {promptError
+            ? `Prompt failed: ${promptError}`
+            : focus === "prompt"
+              ? width < 70
+                ? "Ctrl+Enter send · Esc panels"
+                : "PROMPT · Enter newline · Ctrl+Enter send · Esc panels"
+              : narrow
+                ? width < 48
+                  ? "Tab panels · G graph · I detail"
+                  : "Tab panels · G graph · I detail · F full"
+                : `FOCUS ${focus.toUpperCase()} · Tab panels · G operations · I detail · F full · ↑↓ ${focus === "graph" ? "select agent" : "scroll"}`}
         </text>
       </box>
     </box>
