@@ -58,6 +58,7 @@ in the repository, not simply that implementation has begun.
 - [ ] Interactive conversation and command palette.
   - [x] Validate a multiline prompt editor with explicit submit and draft recovery.
   - [x] Integrate editor focus and submit shortcuts into the responsive workspace.
+  - [x] Add a tested Codex-to-session bridge for prompts, events, interruption, and unexpected exit.
   - [ ] Connect live Codex submission, streaming, and commands.
 - [ ] Live, navigable agent graph and inspector.
 - [ ] Manual worker orchestration with capability-aware controls.

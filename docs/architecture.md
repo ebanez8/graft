@@ -5,7 +5,7 @@ reasoning, tools, permissions, and workspace edits. Graft owns presentation,
 session organization, manual orchestration, and evidence-based attribution.
 
 ```text
-Terminal UI (OpenTUI candidate)
+Terminal UI (OpenTUI React)
           ↓ commands ↑ projected state
 Session and orchestration layer
           ↓ operations ↑ normalized events
@@ -47,3 +47,13 @@ Codex App Server process
 These boundaries are provisional until the headless adapter and simulator are
 tested. See [backend protocol](backend-protocol.md) and
 [decision 0001](decisions/0001-runtime-and-interface.md).
+
+## Live Codex session bridge
+
+`CodexSession` owns one App Server client and one reduced `SessionState`. It
+subscribes before starting the main thread so early `thread/started` events
+cannot be missed. It normalizes notifications and approval requests, publishes
+state changes, submits prompts, routes interruption, and marks unexpected
+process exit as a backend failure. The workspace consumes its state and a
+prompt callback; it does not import Codex protocol types. Deterministic tests
+cover the bridge. Real terminal wiring and approval controls follow.
