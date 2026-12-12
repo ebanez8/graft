@@ -17,6 +17,7 @@
     "prototype:workspace": "bun experiments/workspace-render.tsx",
     "prototype:workspace-live": "bun experiments/workspace-live.tsx",
     "prototype:lanes": "bun experiments/graph-lanes.tsx",
+    "prototype:prompt": "bun experiments/prompt-render.tsx",
     "experiment:codex": "node --experimental-strip-types experiments/codex-handshake.ts",
     "integration:codex": "npm run build && node scripts/integration-codex.mjs",
     "integration:approval": "npm run build && node scripts/integration-approval.mjs"

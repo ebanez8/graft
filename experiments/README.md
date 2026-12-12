@@ -93,6 +93,17 @@ This captures six-agent and 56-agent lanes at 52×20 and 110×30 and checks
 keyboard paging. The lane prototype is retained as design evidence, not as a
 selected default.
 
+## Prompt editor probe
+
+```powershell
+npm.cmd run prototype:prompt
+```
+
+This renders the multiline OpenTUI textarea with Kitty modifier input. It
+checks Enter for a newline, Ctrl+Enter for submission, typed wide Unicode,
+pasted emoji, empty-submit blocking, and draft restoration after a failed
+dispatch. It does not connect to a Codex thread.
+
 For a live native Windows PTY probe:
 
 ```powershell
