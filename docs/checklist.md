@@ -47,6 +47,7 @@ in the repository, not simply that implementation has begun.
 - [x] Extract a bounded agent tree component with stable ID selection.
 - [x] Render a session-driven workspace shell at 52×20 and 110×30 with shared focus and graph selection.
 - [x] Refine operations mode with recent conversation and visible active-work summaries.
+- [x] Preserve a 120-message transcript viewport across narrow panel switches.
 - [ ] Refine reusable tokens/components and capture real terminal screenshots.
 
 ## Milestones 5–10

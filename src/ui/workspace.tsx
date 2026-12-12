@@ -1,6 +1,6 @@
 import type { ScrollBoxRenderable } from "@opentui/core";
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { buildAgentGraph } from "../session/graph.js";
 import { graphTreeRows } from "../session/graph-layout.js";
 import type { SessionState } from "../session/model.js";
@@ -35,6 +35,17 @@ export function Workspace({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const conversation = useRef<ScrollBoxRenderable | null>(null);
+  const savedConversationScroll = useRef(0);
+  const attachConversation = useCallback((node: ScrollBoxRenderable | null) => {
+    if (!node && conversation.current)
+      savedConversationScroll.current = conversation.current.scrollTop;
+    conversation.current = node;
+    if (node) {
+      node.afterLayout(() => {
+        node.scrollTop = savedConversationScroll.current;
+      });
+    }
+  }, []);
 
   const graph = buildAgentGraph(session);
   const rows = graphTreeRows(graph, collapsed);
@@ -112,7 +123,7 @@ export function Workspace({
       <ConversationView
         session={session}
         focused={focus === "conversation"}
-        scrollRef={conversation}
+        scrollRef={attachConversation}
       />
     </Panel>
   );
@@ -144,7 +155,6 @@ export function Workspace({
       <ConversationView
         session={session}
         focused={focus === "conversation"}
-        scrollRef={conversation}
         maxMessages={1}
       />
     </Panel>

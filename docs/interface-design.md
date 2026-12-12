@@ -237,3 +237,10 @@ after each of four workers, which pushed every summary out of the visible
 area; three compact two-line entries fixed the measured frame. At 52 columns,
 G now opens the graph directly. The renderer checks these outcomes rather than
 only checking that panel titles appeared.
+
+A 120-message workspace run exposed a scroll reset after switching away from
+the narrow transcript and back. Saving the ScrollBox offset on unmount was
+insufficient because the new box had not laid out its children. Restoring with
+OpenTUI's `afterLayout` callback preserved the exact viewport in the renderer
+test. The operations preview now owns no reference to the full transcript, so
+its short scroll range cannot overwrite the saved position.

@@ -93,4 +93,48 @@ for (const [width, height] of [
   }
 }
 
+let longSession = session;
+for (let index = 0; index < 120; index += 1) {
+  longSession = reduceSession(longSession, {
+    kind: "message.completed",
+    sessionId: session.id,
+    backend: "simulated",
+    at: new Date(
+      Date.parse("2026-01-01T13:00:00Z") + index * 1000,
+    ).toISOString(),
+    threadId: "main",
+    turnId: "long-turn",
+    itemId: `long-${index}`,
+    text: `Step ${String(index + 1).padStart(3, "0")} · Reviewing service boundaries and authorization paths.`,
+  });
+}
+const long = await testRender(
+  <Workspace
+    session={longSession}
+    projectName="my-project"
+    backendName="Codex"
+  />,
+  { width: 52, height: 20 },
+);
+try {
+  await long.renderOnce();
+  const initial = long.captureCharFrame();
+  await act(async () => long.mockInput.pressArrow("down"));
+  await long.flush();
+  const scrolled = long.captureCharFrame();
+  await writeFile(resolve(outputDir, "workspace-long-scrolled.txt"), scrolled);
+  if (initial === scrolled)
+    throw new Error("Long workspace conversation did not scroll");
+  await act(async () => long.mockInput.pressTab());
+  await long.flush();
+  await act(async () => long.mockInput.pressTab());
+  await long.flush();
+  const returned = long.captureCharFrame();
+  await writeFile(resolve(outputDir, "workspace-long-returned.txt"), returned);
+  if (scrolled !== returned)
+    throw new Error("Narrow panel switch lost transcript scroll position");
+} finally {
+  await act(async () => long.dispose());
+}
+
 console.log(`Workspace frames: ${outputDir}`);
