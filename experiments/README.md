@@ -70,6 +70,16 @@ npm.cmd run prototype:workspace
 It captures narrow and wide frames after panel navigation, opening the
 inspector, switching to operations mode, and entering full-screen inspection.
 
+Compare the default tree with a paged branch-lane layout:
+
+```powershell
+npm.cmd run prototype:lanes
+```
+
+This captures six-agent and 56-agent lanes at 52×20 and 110×30 and checks
+keyboard paging. The lane prototype is retained as design evidence, not as a
+selected default.
+
 For a live native Windows PTY probe:
 
 ```powershell

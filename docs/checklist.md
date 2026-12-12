@@ -48,6 +48,7 @@ in the repository, not simply that implementation has begun.
 - [x] Render a session-driven workspace shell at 52×20 and 110×30 with shared focus and graph selection.
 - [x] Refine operations mode with recent conversation and visible active-work summaries.
 - [x] Preserve a 120-message transcript viewport across narrow panel switches.
+- [x] Compare tree and paged branch-lane graph renders with six and 56 agents.
 - [ ] Refine reusable tokens/components and capture real terminal screenshots.
 
 ## Milestones 5–10

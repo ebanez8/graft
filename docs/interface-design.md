@@ -244,3 +244,22 @@ insufficient because the new box had not laid out its children. Restoring with
 OpenTUI's `afterLayout` callback preserved the exact viewport in the renderer
 test. The operations preview now owns no reference to the full transcript, so
 its short scroll range cannot overwrite the saved position.
+
+## Tree versus branch lanes (2026-12-12)
+
+`experiments/graph-lanes.tsx` is a second working graph presentation. It puts
+the root above two lanes at 52 columns or three lanes at 110 columns, then
+pages across recorded direct children with Left and Right. Nested native and
+forked agents appear inside their parent's lane. The same six-agent and
+56-agent sessions were rendered at both sizes.
+
+At 110 columns, lanes make the three concurrent top-level tasks easy to
+compare. They spend most of a 30-row window on empty cards when tasks are
+short. At 52 columns, the third branch, Tests, is hidden on the first page even
+though it is waiting for approval. With 56 agents, the first wide page shows
+three of 53 root branches, while the selection-centered tree shows many more
+in one viewport and can reach any agent with direct keyboard navigation.
+Branch lanes are rejected as the default graph. They remain a possible focused
+overview of a small branch, where simultaneous activity matters more than
+scanning every worker. The default tree retains explicit native/fork markers,
+collapse, hidden-row counts, and selected-agent inspection.
