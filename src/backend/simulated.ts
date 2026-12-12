@@ -53,6 +53,14 @@ export function createDemoEvents(
   });
   events.push({
     ...base(),
+    kind: "message.user",
+    threadId: "main",
+    turnId: "main-turn",
+    itemId: "user-prompt",
+    text: "Implement authentication across the service.",
+  });
+  events.push({
+    ...base(),
     kind: "agent.observed",
     threadId: "auth",
     name: "Authentication",
@@ -108,6 +116,14 @@ export function createDemoEvents(
     kind: "turn.started",
     threadId: "main",
     turnId: "main-turn",
+  });
+  events.push({
+    ...base(),
+    kind: "message.completed",
+    threadId: "main",
+    turnId: "main-turn",
+    itemId: "main-message",
+    text: "I split the work into authentication, data, and tests.",
   });
   events.push({
     ...base(),
@@ -223,6 +239,12 @@ export function createDemoEvents(
     threadId: "database",
     turnId: "database-turn",
     status: "completed",
+  });
+  events.push({
+    ...base(),
+    kind: "turn.started",
+    threadId: "security",
+    turnId: "security-turn",
   });
   events.push({
     ...base(),

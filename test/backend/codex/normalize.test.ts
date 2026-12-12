@@ -105,6 +105,26 @@ describe("Codex event normalization", () => {
     });
   });
 
+  it("normalizes structured user text for the shared conversation", () => {
+    const events = normalizeCodexNotification(
+      "s",
+      notification("item/completed", {
+        threadId: "main",
+        turnId: "turn",
+        item: {
+          type: "userMessage",
+          id: "prompt",
+          content: [{ type: "text", text: "Implement authentication" }],
+        },
+      }),
+    );
+    const state = events.reduce(reduceSession, createSession("s"));
+    expect(Object.values(state.messages)[0]).toMatchObject({
+      role: "user",
+      text: "Implement authentication",
+    });
+  });
+
   it("draws a native edge only for a completed spawnAgent call", () => {
     const common = { threadId: "main", turnId: "turn" };
     const send = normalizeCodexNotification(

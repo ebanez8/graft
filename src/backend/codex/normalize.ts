@@ -207,6 +207,17 @@ export function normalizeCodexNotification(
     const item = object(payload.item);
     const itemId = item && string(item.id);
     if (!turnId || !item || !itemId) return [];
+    if (item.type === "userMessage") {
+      if (method !== "item/completed" || !Array.isArray(item.content))
+        return [];
+      const text = item.content
+        .filter((part): part is JsonObject => object(part)?.type === "text")
+        .map((part) => string(part.text) ?? "")
+        .join("\n");
+      return text
+        ? [{ ...base, kind: "message.user", turnId, itemId, text }]
+        : [];
+    }
     if (item.type === "agentMessage") {
       return method === "item/completed" && typeof item.text === "string"
         ? [

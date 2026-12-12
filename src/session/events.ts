@@ -43,6 +43,12 @@ export type GraftEvent =
       error?: string;
     })
   | (ThreadEvent & {
+      kind: "message.user";
+      turnId: string;
+      itemId: string;
+      text: string;
+    })
+  | (ThreadEvent & {
       kind: "message.delta";
       turnId: string;
       itemId: string;

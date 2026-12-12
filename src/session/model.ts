@@ -17,6 +17,7 @@ export interface Message {
   agentId: string;
   turnId: string;
   itemId: string;
+  role: "user" | "assistant";
   text: string;
   completed: boolean;
 }
@@ -233,6 +234,18 @@ export function reduceSession(
       }
       if (event.error) next.errors = [...state.errors, event.error];
       break;
+    case "message.user": {
+      const key = itemKey(agent.id, event.turnId, event.itemId);
+      next.messages[key] = {
+        agentId: agent.id,
+        turnId: event.turnId,
+        itemId: event.itemId,
+        role: "user",
+        text: event.text,
+        completed: true,
+      };
+      break;
+    }
     case "message.delta": {
       const key = itemKey(agent.id, event.turnId, event.itemId);
       const prior = next.messages[key];
@@ -241,6 +254,7 @@ export function reduceSession(
         agentId: agent.id,
         turnId: event.turnId,
         itemId: event.itemId,
+        role: "assistant",
         text: (prior?.text ?? "") + event.delta,
         completed: prior?.completed ?? false,
       };
@@ -252,6 +266,7 @@ export function reduceSession(
         agentId: agent.id,
         turnId: event.turnId,
         itemId: event.itemId,
+        role: "assistant",
         text: event.text,
         completed: true,
       };
