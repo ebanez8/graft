@@ -205,3 +205,10 @@ and an explicit simulated decline. The card does not yet expose every real
 Codex approval option; those choices must come from the adapter rather than a
 mock shortcut. Further review should soften the backdrop and test several
 long command lines before this becomes the production approval component.
+
+The shared `AgentTree` component now owns status and relationship markers,
+bounded row rendering, hidden-row counts, and mouse targets. It accepts a stable
+agent ID for selection; the 56-agent experiment now keeps that ID while
+navigating, resizing, collapsing, and expanding. This prevents an inserted row
+from silently changing which worker the user is inspecting. Layout state still
+belongs to the surrounding view.

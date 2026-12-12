@@ -9,8 +9,9 @@ import { createDemoEvents } from "../src/backend/simulated.ts";
 import { buildAgentGraph } from "../src/session/graph.ts";
 import { graphTreeRows } from "../src/session/graph-layout.ts";
 import { createSession, reduceSession } from "../src/session/model.ts";
+import { AgentTree } from "../src/ui/components/agent-tree.tsx";
 import { Panel } from "../src/ui/components/panel.tsx";
-import { palette, statusAppearance } from "../src/ui/tokens.ts";
+import { palette } from "../src/ui/tokens.ts";
 
 // This is a layout experiment, not the shipping UI.
 const state = createDemoEvents("interface-demo").reduce(
@@ -41,44 +42,17 @@ function AgentRows({
   rows?: typeof graphRows;
   onSelect?: (index: number) => void;
 }) {
-  const start = Math.max(
-    0,
-    Math.min(selected - Math.floor(limit / 2), rows.length - limit),
-  );
   return (
-    <>
-      {start > 0 && <text fg={palette.muted}>↑ {start} earlier agents</text>}
-      {rows.slice(start, start + limit).map((row, index) => {
-        const { agent, prefix } = row;
-        const marker = statusAppearance[agent.status].marker;
-        const relation = row.parentEdge;
-        const kind =
-          relation?.kind === "fork"
-            ? " ↗"
-            : relation?.kind === "native"
-              ? " ◇"
-              : "";
-        const extra = row.alternateParents.length
-          ? ` +${row.alternateParents.length} links`
-          : "";
-        const collapsed = row.collapsed ? ` [${row.childCount}]` : "";
-        const line = `${index + start === selected ? "›" : " "} ${prefix} ${marker} ${agent.id} ${agent.name}${kind}${collapsed}${extra}${compact ? "" : `  ${agent.status}`}`;
-        return (
-          <text
-            key={agent.id}
-            fg={index + start === selected ? palette.accent : palette.text}
-            onMouseDown={() => onSelect?.(index + start)}
-          >
-            {line}
-          </text>
-        );
-      })}
-      {start + limit < rows.length && (
-        <text fg={palette.muted}>
-          ↓ {rows.length - start - limit} later agents
-        </text>
-      )}
-    </>
+    <AgentTree
+      rows={rows}
+      selectedId={rows[selected]?.agent.id ?? null}
+      compact={compact}
+      maxRows={limit}
+      onSelect={(id) => {
+        const index = rows.findIndex((row) => row.agent.id === id);
+        if (index >= 0) onSelect?.(index);
+      }}
+    />
   );
 }
 
@@ -435,20 +409,25 @@ const stressGraph = buildAgentGraph(stressState);
 
 function StressGraph() {
   const { width, height } = useTerminalDimensions();
-  const [selected, setSelected] = useState(40);
+  const [selectedId, setSelectedId] = useState("A039");
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const stressRows = graphTreeRows(stressGraph, collapsed);
   useKeyboard((event) => {
     if (event.name === "down")
-      setSelected((current) => Math.min(current + 1, stressRows.length - 1));
-    if (event.name === "up") setSelected((current) => Math.max(current - 1, 0));
+      setSelectedId((current) => {
+        const index = stressRows.findIndex((row) => row.agent.id === current);
+        return stressRows[Math.min(index + 1, stressRows.length - 1)]!.agent.id;
+      });
+    if (event.name === "up")
+      setSelectedId((current) => {
+        const index = stressRows.findIndex((row) => row.agent.id === current);
+        return stressRows[Math.max(index - 1, 0)]!.agent.id;
+      });
     if (event.name === "left" || event.name === "right") {
-      const id = stressRows[selected]?.agent.id;
-      if (!id) return;
       setCollapsed((current) => {
         const next = new Set(current);
-        if (event.name === "left") next.add(id);
-        else next.delete(id);
+        if (event.name === "left") next.add(selectedId);
+        else next.delete(selectedId);
         return next;
       });
     }
@@ -463,16 +442,14 @@ function StressGraph() {
       }}
     >
       <box style={{ height: 1, paddingLeft: 1 }}>
-        <text fg={palette.accent}>
-          GRAFT / 56 AGENTS selected {stressRows[selected]?.agent.id}
-        </text>
+        <text fg={palette.accent}>GRAFT / 56 AGENTS selected {selectedId}</text>
       </box>
       <Panel title="AGENT GRAPH" height="100%" focused>
-        <AgentRows
+        <AgentTree
           rows={stressRows}
-          selected={selected}
-          onSelect={setSelected}
-          limit={Math.max(3, height - 7)}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          maxRows={Math.max(3, height - 7)}
           compact={width < 70}
         />
       </Panel>

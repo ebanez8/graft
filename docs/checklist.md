@@ -44,6 +44,7 @@ in the repository, not simply that implementation has begun.
 - [x] Extract recorded graph relationships into tested tree rows and check branch collapse with 56 agents.
 - [x] Move renderer prototypes to root dependencies and extract typed visual tokens and panel styling.
 - [x] Compare full-pane and centered approval variants with mouse and keyboard selection at both sizes.
+- [x] Extract a bounded agent tree component with stable ID selection.
 - [ ] Refine reusable tokens/components and capture real terminal screenshots.
 
 ## Milestones 5–10
