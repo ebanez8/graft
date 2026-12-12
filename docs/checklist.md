@@ -50,6 +50,7 @@ in the repository, not simply that implementation has begun.
 - [x] Preserve a 120-message transcript viewport across narrow panel switches.
 - [x] Compare tree and paged branch-lane graph renders with six and 56 agents.
 - [x] Exercise the integrated workspace in a native Windows PTY and verify clean teardown.
+- [x] Review 40, 52, 96, 110, and 160-column workspace renders and resize a 56-agent session.
 - [ ] Refine reusable tokens/components and capture real terminal screenshots.
 
 ## Milestones 5–10

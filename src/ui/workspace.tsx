@@ -28,6 +28,7 @@ export function Workspace({
 }: WorkspaceProps) {
   const { width, height } = useTerminalDimensions();
   const narrow = width < 96;
+  const ultrawide = width >= 140;
   const [focus, setFocus] = useState<Focus>("conversation");
   const [mode, setMode] = useState<Mode>("workspace");
   const [fullscreen, setFullscreen] = useState(false);
@@ -159,6 +160,16 @@ export function Workspace({
       />
     </Panel>
   );
+  const detailColumn = (
+    <box style={{ width: "100%", height: "100%", flexDirection: "column" }}>
+      <box style={{ height: "48%" }}>{inspectorPanel}</box>
+      <box style={{ height: "52%" }}>
+        <Panel title="ACTIVE NOW" height="100%">
+          <ActivityView session={session} />
+        </Panel>
+      </box>
+    </box>
+  );
   const focusedPanel =
     focus === "graph"
       ? graphPanel
@@ -194,16 +205,7 @@ export function Workspace({
             }}
           >
             <box style={{ width: "44%" }}>{graphPanel}</box>
-            <box
-              style={{ width: "55%", height: "100%", flexDirection: "column" }}
-            >
-              <box style={{ height: "48%" }}>{inspectorPanel}</box>
-              <box style={{ height: "52%" }}>
-                <Panel title="ACTIVE NOW" height="100%">
-                  <ActivityView session={session} />
-                </Panel>
-              </box>
-            </box>
+            <box style={{ width: "55%" }}>{detailColumn}</box>
           </box>
           <box style={{ height: 6 }}>{recentConversationPanel}</box>
         </>
@@ -216,10 +218,15 @@ export function Workspace({
               columnGap: spacing.panelGap,
             }}
           >
-            <box style={{ width: "64%" }}>{conversationPanel}</box>
-            <box style={{ width: "35%" }}>{graphPanel}</box>
+            <box style={{ width: ultrawide ? "54%" : "64%" }}>
+              {conversationPanel}
+            </box>
+            <box style={{ width: ultrawide ? "22%" : "35%" }}>{graphPanel}</box>
+            {ultrawide && <box style={{ width: "23%" }}>{detailColumn}</box>}
           </box>
-          {inspectorOpen && <box style={{ height: 6 }}>{inspectorPanel}</box>}
+          {inspectorOpen && !ultrawide && (
+            <box style={{ height: 6 }}>{inspectorPanel}</box>
+          )}
         </>
       )}
       {!fullscreen && (
@@ -232,7 +239,9 @@ export function Workspace({
       <box style={{ height: 1, paddingLeft: 1 }}>
         <text fg={palette.muted}>
           {narrow
-            ? "Tab panels · G graph · I detail · F full"
+            ? width < 48
+              ? "Tab panels · G graph · I detail"
+              : "Tab panels · G graph · I detail · F full"
             : `FOCUS ${focus.toUpperCase()} · Tab panels · G operations · I detail · F full · ↑↓ ${focus === "graph" ? "select agent" : "scroll"}`}
         </text>
       </box>

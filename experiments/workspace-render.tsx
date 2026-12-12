@@ -15,8 +15,11 @@ const session = createDemoEvents("workspace-demo").reduce(
 );
 
 for (const [width, height] of [
+  [40, 12],
   [52, 20],
+  [96, 25],
   [110, 30],
+  [160, 40],
 ]) {
   const setup = await testRender(
     <Workspace
@@ -37,6 +40,10 @@ for (const [width, height] of [
       throw new Error(
         `Workspace lost conversation or agents at ${width} columns`,
       );
+    if (width >= 140 && !initial.includes("INSPECT"))
+      throw new Error("Ultrawide workspace did not show the inspector");
+    if (width < 48 && !initial.includes("Tab panels · G graph · I detail"))
+      throw new Error("Small-screen shortcut help was clipped");
 
     if (width < 96) {
       await act(async () => setup.mockInput.pressKey("g"));
@@ -135,6 +142,39 @@ try {
     throw new Error("Narrow panel switch lost transcript scroll position");
 } finally {
   await act(async () => long.dispose());
+}
+
+const manyId = "workspace-many";
+const manySession = createDemoEvents(manyId, 50).reduce(
+  reduceSession,
+  createSession(manyId),
+);
+const many = await testRender(
+  <Workspace
+    session={manySession}
+    projectName="my-project"
+    backendName="Codex"
+  />,
+  { width: 160, height: 40 },
+);
+try {
+  await many.renderOnce();
+  const initial = many.captureCharFrame();
+  await writeFile(resolve(outputDir, "workspace-many-wide.txt"), initial);
+  if (!initial.includes("56 agents") || !initial.includes("later agents"))
+    throw new Error("Ultrawide workspace did not bound the 56-agent graph");
+  await act(async () => many.mockInput.pressTab());
+  await many.flush();
+  await act(async () => many.mockInput.pressArrow("down"));
+  await many.flush();
+  await act(async () => many.resize(40, 12));
+  await many.flush();
+  const narrow = many.captureCharFrame();
+  await writeFile(resolve(outputDir, "workspace-many-narrow.txt"), narrow);
+  if (!narrow.includes("56 agents") || !narrow.includes("› ├─ ● A002"))
+    throw new Error("Selected worker was lost on ultrawide-to-small resize");
+} finally {
+  await act(async () => many.dispose());
 }
 
 console.log(`Workspace frames: ${outputDir}`);

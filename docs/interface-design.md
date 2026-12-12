@@ -269,3 +269,19 @@ The integrated workspace was run through a native Windows PowerShell PTY at
 its inspector, F expanded it, and Ctrl+C restored the terminal with exit code 0. This verifies the shell's live keyboard path and teardown in that PTY. It
 does not replace a screenshot or resize check in a visible Windows Terminal
 window.
+
+## Responsive boundary review (2026-12-12)
+
+The session-driven workspace was captured at 40×12, 52×20, 96×25, 110×30,
+and 160×40. The first 40-column frame clipped the last shortcut label, so
+that footer now uses a shorter hint. At 96 columns, a compact tree fits beside
+the transcript without wrapping agent names. At 160 columns, the earlier
+two-pane layout left broad unused space; a third column now keeps the selected
+agent and active work visible. The full transcript remains the largest pane.
+
+The 56-agent workspace was rendered at 160×40 and resized in the same renderer
+to 40×12 after selecting A002. The selected agent remained visible, and the
+small graph showed a count of 52 later rows. These are native renderer frames;
+font metrics and mouse behavior in a visible Windows Terminal window still
+need review. The three-column layout starts at 140 columns, based on these
+captures, and can be revisited when real sessions expose longer names.
