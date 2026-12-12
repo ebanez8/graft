@@ -7,11 +7,12 @@ thread context. The UI will read a single reduced session state. Agent IDs are
 allocated on first observation in event order and reconstructed by replay.
 They are not derived from Codex thread IDs or agent names.
 
-Relationships retain a backend parent thread reference and an explicit kind:
-native subagent, conversation fork, or Graft worker. A parent can be observed
-after its child. The graph resolves the reference only when that parent is
-known. Conflicting relationship evidence marks the edge ambiguous and leaves
-it undrawn. An unrelated thread receives no inferred edge.
+Relationships retain backend parent thread references and explicit kinds:
+native subagent, conversation fork, or Graft worker. A thread may carry more
+than one kind of edge. A parent can be observed after its child. The graph
+resolves a reference only when that parent is known. Conflicting parents of
+the same kind mark that kind ambiguous and leave its edge undrawn. An
+unrelated thread receives no inferred edge.
 
 The reducer is pure and uses copy-on-write records so a rendered snapshot does
 not change beneath consumers. Completed message items replace streamed text;

@@ -73,4 +73,10 @@ export type GraftEvent =
       kind: "approval.resolved";
       requestId: number | string;
     })
+  | (EventBase & {
+      kind: "backend.error";
+      message: string;
+      threadId?: string;
+      willRetry: boolean;
+    })
   | (EventBase & { kind: "backend.failed"; message: string });

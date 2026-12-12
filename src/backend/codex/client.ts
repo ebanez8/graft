@@ -42,6 +42,8 @@ export interface CodexThreadStartSettings {
 export interface CodexNotification {
   method: string;
   params: unknown;
+  emittedAtMs: number | null;
+  rawEnvelope: JsonObject;
 }
 
 export interface TurnOutcome {
@@ -155,8 +157,8 @@ export class CodexClient {
     private readonly cwd: string,
   ) {
     runtime.rpc.setHandlers({
-      onNotification: (method, params) =>
-        this.receiveNotification(method, params),
+      onNotification: (method, params, envelope) =>
+        this.receiveNotification(method, params, envelope),
       onServerRequest: (id, method, params) =>
         this.receiveServerRequest(id, method, params),
       onClose: (error) => {
@@ -380,7 +382,11 @@ export class CodexClient {
     return this.runtime.stop();
   }
 
-  private receiveNotification(method: string, params: unknown): void {
+  private receiveNotification(
+    method: string,
+    params: unknown,
+    envelope: JsonObject,
+  ): void {
     if (
       method === "turn/started" &&
       isObject(params) &&
@@ -451,7 +457,16 @@ export class CodexClient {
 
     for (const listener of this.notificationListeners) {
       try {
-        listener({ method, params });
+        listener({
+          method,
+          params,
+          emittedAtMs:
+            typeof envelope.emittedAtMs === "number" &&
+            Number.isFinite(envelope.emittedAtMs)
+              ? envelope.emittedAtMs
+              : null,
+          rawEnvelope: envelope,
+        });
       } catch (error) {
         this.reportError(
           error instanceof Error ? error : new Error(String(error)),

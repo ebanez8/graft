@@ -33,6 +33,13 @@ native subagent beneath an arbitrary parent. Graft's manual workers therefore
 need their own relationship record. Experimental `thread/list` relationship
 filters and `canAcceptDirectInput` are not baseline capabilities.
 
+The locally generated Codex 0.177.1 schema names that item
+`collabAgentToolCall` and gives it `receiverThreadIds[]`. Graft treats only a
+completed `spawnAgent` call with those IDs as spawn evidence; `sendInput` and
+other agent interactions do not create edges. The generated notification
+envelope also has optional `emittedAtMs`; Graft retains it for normalized
+timestamps and falls back to receipt time when absent.
+
 The [App Server documentation](https://developers.openai.com/codex/app-server/)
 describes approval requests initiated by the server. Graft must answer them
 using the request ID and clear a pending request when resolved. Graft should

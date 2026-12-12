@@ -43,6 +43,21 @@ describe("JsonlRpcPeer", () => {
     peer.close();
   });
 
+  it("retains the notification envelope timestamp for event normalization", () => {
+    const envelopes: Record<string, unknown>[] = [];
+    const { peer, receive } = connection({
+      onNotification: (_method, _params, envelope) => envelopes.push(envelope),
+    });
+    const notification = {
+      method: "turn/started",
+      params: { threadId: "thread-1", turn: { id: "turn-1" } },
+      emittedAtMs: 1_797_000_000_000,
+    };
+    receive(notification);
+    expect(envelopes).toEqual([notification]);
+    peer.close();
+  });
+
   it("keeps server request IDs separate from client response IDs", async () => {
     const requestIds: Array<number | string> = [];
     const { peer, sent, receive } = connection({

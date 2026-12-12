@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { GraftEvent } from "../../src/session/events.js";
 import {
   agentParent,
+  agentEdges,
   createSession,
   reduceSession,
 } from "../../src/session/model.js";
@@ -229,8 +230,31 @@ describe("session reduction", () => {
       },
       { ...base, kind: "agent.observed", threadId: "p1" },
     ]);
-    expect(state.agents.A001?.relationshipAmbiguous).toBe(true);
+    expect(state.agents.A001?.ambiguousRelationshipKinds).toEqual(["native"]);
     expect(agentParent(state, state.agents.A001!)).toBeNull();
-    expect(state.errors).toContain("Conflicting relationship for A001");
+    expect(state.errors).toContain("Conflicting native relationship for A001");
+  });
+
+  it("keeps independently evidenced native and fork edges", () => {
+    const state = replay([
+      {
+        ...base,
+        kind: "agent.observed",
+        threadId: "child",
+        relationship: { kind: "native", parentThreadId: "main" },
+      },
+      {
+        ...base,
+        kind: "agent.observed",
+        threadId: "child",
+        relationship: { kind: "fork", parentThreadId: "source" },
+      },
+      { ...base, kind: "agent.observed", threadId: "main" },
+      { ...base, kind: "agent.observed", threadId: "source" },
+    ]);
+    expect(agentEdges(state, state.agents.A001!)).toEqual([
+      { parentId: "A002", kind: "native" },
+      { parentId: "A003", kind: "fork" },
+    ]);
   });
 });

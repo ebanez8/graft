@@ -16,7 +16,11 @@ export class RpcResponseError extends Error {
 }
 
 export interface JsonlRpcHandlers {
-  onNotification?: (method: string, params: unknown) => void;
+  onNotification?: (
+    method: string,
+    params: unknown,
+    envelope: JsonObject,
+  ) => void;
   onServerRequest?: (
     id: RequestId,
     method: string,
@@ -132,7 +136,11 @@ export class JsonlRpcPeer {
         void this.respondToServer(message.id, message.method, message.params);
       } else if (message.id === undefined) {
         try {
-          this.handlers.onNotification?.(message.method, message.params);
+          this.handlers.onNotification?.(
+            message.method,
+            message.params,
+            message,
+          );
         } catch (error) {
           this.fail(error instanceof Error ? error : new Error(String(error)));
         }

@@ -6,8 +6,8 @@ export interface Agent {
   threadId: string;
   name: string;
   status: AgentStatus;
-  relationship: AgentRelationship | null;
-  relationshipAmbiguous: boolean;
+  relationships: AgentRelationship[];
+  ambiguousRelationshipKinds: AgentRelationship["kind"][];
   firstSeenAt: string;
   updatedAt: string;
 }
@@ -92,8 +92,8 @@ function ensureAgent(
     threadId: event.threadId,
     name: id,
     status: "unknown",
-    relationship: null,
-    relationshipAmbiguous: false,
+    relationships: [],
+    ambiguousRelationshipKinds: [],
     firstSeenAt: event.at,
     updatedAt: event.at,
   };
@@ -121,7 +121,7 @@ export function reduceSession(
     approvals: { ...state.approvals },
     events: [...state.events, event],
   };
-  if (event.kind === "backend.failed") {
+  if (event.kind === "backend.failed" || event.kind === "backend.error") {
     next.errors = [...state.errors, event.message];
     return next;
   }
@@ -133,21 +133,32 @@ export function reduceSession(
     case "agent.observed":
       if (event.name) agent.name = event.name;
       if (event.relationship) {
+        const relation = event.relationship;
+        const prior = agent.relationships.find(
+          (item) => item.kind === relation.kind,
+        );
         if (
-          event.relationship.parentThreadId === agent.threadId ||
-          (agent.relationship &&
-            (agent.relationship.kind !== event.relationship.kind ||
-              agent.relationship.parentThreadId !==
-                event.relationship.parentThreadId))
+          relation.parentThreadId === agent.threadId ||
+          (prior && prior.parentThreadId !== relation.parentThreadId)
         ) {
-          agent.relationship = null;
-          agent.relationshipAmbiguous = true;
+          agent.relationships = agent.relationships.filter(
+            (item) => item.kind !== relation.kind,
+          );
+          if (!agent.ambiguousRelationshipKinds.includes(relation.kind)) {
+            agent.ambiguousRelationshipKinds = [
+              ...agent.ambiguousRelationshipKinds,
+              relation.kind,
+            ];
+          }
           next.errors = [
             ...state.errors,
-            `Conflicting relationship for ${agent.id}`,
+            `Conflicting ${relation.kind} relationship for ${agent.id}`,
           ];
-        } else if (!agent.relationshipAmbiguous) {
-          agent.relationship = event.relationship;
+        } else if (
+          !prior &&
+          !agent.ambiguousRelationshipKinds.includes(relation.kind)
+        ) {
+          agent.relationships = [...agent.relationships, relation];
         }
       }
       break;
@@ -241,9 +252,25 @@ export function reduceSession(
 }
 
 export function agentParent(state: SessionState, agent: Agent): Agent | null {
-  const relation = agent.relationship;
+  const relation = agent.relationships[0];
   if (!relation) return null;
   const id =
     state.threadIndex[backendThreadKey(agent.backend, relation.parentThreadId)];
   return id ? state.agents[id]! : null;
+}
+
+export function agentEdges(
+  state: SessionState,
+  agent: Agent,
+): Array<{
+  parentId: string;
+  kind: AgentRelationship["kind"];
+}> {
+  return agent.relationships.flatMap((relation) => {
+    const id =
+      state.threadIndex[
+        backendThreadKey(agent.backend, relation.parentThreadId)
+      ];
+    return id ? [{ parentId: id, kind: relation.kind }] : [];
+  });
 }
