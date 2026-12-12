@@ -37,7 +37,7 @@ in the repository, not simply that implementation has begun.
 
 ## Milestone 4 — Interface exploration
 
-- [ ] Compare three distinct mock layouts at narrow and wide terminal sizes.
+- [x] Compare three distinct OpenTUI mock layouts at 52×20 and 110×30.
 - [ ] Test graph layouts, focus, scrolling, resize, and many active agents.
 - [ ] Refine reusable tokens/components and capture real terminal screenshots.
 

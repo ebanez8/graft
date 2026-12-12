@@ -39,3 +39,20 @@ Copy-Item experiments/opentui-smoke.tsx .local/opentui-probe/probe.tsx
 
 It captures character frames at 40 and 100 columns through OpenTUI's native
 test renderer. It is not a live Windows Terminal interaction test.
+
+## Interface layout prototypes
+
+After installing the ignored OpenTUI probe dependencies above:
+
+```powershell
+Copy-Item experiments/interface-prototypes.tsx .local/opentui-probe/prototypes.tsx
+.\.local\opentui-probe\node_modules\bun\bin\bun.exe .\.local\opentui-probe\prototypes.tsx
+```
+
+This runs three OpenTUI React layouts against the deterministic simulated
+session at 52×20 and 110×30. It writes actual character frames from OpenTUI's
+native test renderer to ignored `.local/interface-renders`. It also checks that
+ArrowDown selects a different agent and Tab changes focus in the operations
+layout. React currently reports an `act()` cleanup warning on renderer disposal;
+the frame and interaction checks still complete. These frames are render
+artifacts, not screenshots of a live terminal window.

@@ -87,3 +87,29 @@ test a persistent compact agent counter and notifications.
   preserve focus and scroll position in Windows Terminal?
 
 Prototype all three with simulated event streams before committing to a layout.
+
+## First native renderer comparison (2026-12-11)
+
+`experiments/interface-prototypes.tsx` renders all three candidates with the
+same six-agent scenario in OpenTUI 0.9.17 on native Windows. The 52×20 and
+110×30 character frames are captured under ignored `.local/interface-renders`.
+The operations prototype also checks ArrowDown selection and Tab focus through
+OpenTUI's mock keyboard.
+
+| Candidate           | 52×20 observation                                                                                                        | 110×30 observation                                                                                                    |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| A, conversation led | Stacked graph cuts several transcript lines. The short graph also hides two agents.                                      | Conversation is easy to read, but the permanent inspector occupies six rows while mostly empty.                       |
+| B, graph led        | All six agents and their states remain visible. Conversation disappears, which makes routine prompting harder to follow. | Graph and selected detail work together, but the large detail pane wastes space and the main transcript is too short. |
+| C, focused          | Transcript remains readable and the approval count stays visible. Relationships require switching views.                 | The single pane has substantial unused width and hides concurrent work.                                               |
+
+The initial header used two sibling text nodes and overlapped at narrow width.
+A single width-aware header string fixed that render. Status counts now derive
+from the simulated session rather than hardcoded copy. OpenTUI's test renderer
+still emits a React cleanup warning after disposal; the six frames and two
+keyboard assertions complete successfully.
+
+The next iteration should keep C's narrow transcript behavior, expose a compact
+agent summary there, and use B's graph/detail arrangement as an optional
+operations view. The wide conversation view needs a collapsible inspector.
+Before choosing final breakpoints or visual tokens, test 50 workers, resize in
+one renderer, and inspect color spans and a live Windows Terminal capture.
