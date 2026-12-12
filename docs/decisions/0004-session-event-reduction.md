@@ -15,11 +15,15 @@ the same kind mark that kind ambiguous and leave its edge undrawn. An
 unrelated thread receives no inferred edge.
 
 The reducer is pure and uses copy-on-write records so a rendered snapshot does
-not change beneath consumers. Completed message items replace streamed text;
-later deltas are ignored. Concurrent tools and approvals retain activity status
-until the last item resolves. Original backend payloads remain on in-memory
-events for debugging. Persistence must make an explicit redaction decision
-because those payloads can contain tool output and secrets.
+not change beneath consumers. The event log is a persistent linked chain:
+appending a streamed delta shares the previous tail instead of copying the
+whole history. Completed message items replace streamed text; later deltas are
+ignored. Concurrent approvals take display precedence over running tools.
+Late start events do not reopen terminal activity. Turn completion aborts any
+unresolved activity from that turn, and unexpected runtime failure fails active
+agents. Original backend payloads remain on in-memory events for debugging.
+Persistence must make an explicit redaction decision because those payloads
+can contain tool output and secrets.
 
 The alternative of each panel maintaining its own event interpretation was
 rejected: it could produce contradictory agent status and graph edges. Sorting

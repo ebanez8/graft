@@ -5,6 +5,7 @@ export interface Agent {
   backend: string;
   threadId: string;
   name: string;
+  baseStatus: AgentStatus;
   status: AgentStatus;
   relationships: AgentRelationship[];
   ambiguousRelationshipKinds: AgentRelationship["kind"][];
@@ -26,7 +27,7 @@ export interface ToolActivity {
   itemId: string;
   tool: string;
   summary: string;
-  state: "running" | "completed";
+  state: "running" | "completed" | "aborted";
   success: boolean | null;
 }
 
@@ -36,7 +37,12 @@ export interface Approval {
   requestId: number | string;
   kind: "command" | "fileChange" | "permissions";
   summary: string;
-  state: "pending" | "resolved";
+  state: "pending" | "resolved" | "aborted";
+}
+
+interface EventNode {
+  event: GraftEvent;
+  previous: EventNode | null;
 }
 
 export interface SessionState {
@@ -46,7 +52,10 @@ export interface SessionState {
   messages: Record<string, Message>;
   tools: Record<string, ToolActivity>;
   approvals: Record<string, Approval>;
-  events: readonly GraftEvent[];
+  eventTail: EventNode | null;
+  eventCount: number;
+  completedTurns: Record<string, true>;
+  resolvedApprovalKeys: Record<string, true>;
   errors: readonly string[];
   nextAgentNumber: number;
 }
@@ -60,7 +69,10 @@ export function createSession(id: string): SessionState {
     messages: {},
     tools: {},
     approvals: {},
-    events: [],
+    eventTail: null,
+    eventCount: 0,
+    completedTurns: {},
+    resolvedApprovalKeys: {},
     errors: [],
     nextAgentNumber: 1,
   };
@@ -68,6 +80,13 @@ export function createSession(id: string): SessionState {
 
 export function backendThreadKey(backend: string, threadId: string): string {
   return JSON.stringify([backend, threadId]);
+}
+
+export function sessionEvents(state: SessionState): GraftEvent[] {
+  const events: GraftEvent[] = [];
+  for (let node = state.eventTail; node; node = node.previous)
+    events.push(node.event);
+  return events.reverse();
 }
 
 function itemKey(agentId: string, turnId: string, itemId: string): string {
@@ -91,6 +110,7 @@ function ensureAgent(
     backend: event.backend,
     threadId: event.threadId,
     name: id,
+    baseStatus: "unknown",
     status: "unknown",
     relationships: [],
     ambiguousRelationshipKinds: [],
@@ -119,10 +139,32 @@ export function reduceSession(
     messages: { ...state.messages },
     tools: { ...state.tools },
     approvals: { ...state.approvals },
-    events: [...state.events, event],
+    eventTail: { event, previous: state.eventTail },
+    eventCount: state.eventCount + 1,
+    completedTurns: { ...state.completedTurns },
+    resolvedApprovalKeys: { ...state.resolvedApprovalKeys },
   };
   if (event.kind === "backend.failed" || event.kind === "backend.error") {
     next.errors = [...state.errors, event.message];
+    if (event.kind === "backend.failed") {
+      for (const agent of Object.values(next.agents)) {
+        if (!["completed", "interrupted", "failed"].includes(agent.status)) {
+          next.agents[agent.id] = {
+            ...agent,
+            baseStatus: "failed",
+            status: "failed",
+          };
+        }
+      }
+      for (const [key, tool] of Object.entries(next.tools)) {
+        if (tool.state === "running")
+          next.tools[key] = { ...tool, state: "aborted" };
+      }
+      for (const [key, approval] of Object.entries(next.approvals)) {
+        if (approval.state === "pending")
+          next.approvals[key] = { ...approval, state: "aborted" };
+      }
+    }
     return next;
   }
   const previousAgent = ensureAgent(next, event);
@@ -163,13 +205,32 @@ export function reduceSession(
       }
       break;
     case "agent.status":
-      agent.status = event.status;
+      agent.baseStatus = event.status;
       break;
     case "turn.started":
-      agent.status = "running";
+      agent.baseStatus = "running";
       break;
     case "turn.completed":
-      agent.status = event.status;
+      agent.baseStatus = event.status;
+      next.completedTurns[itemKey(agent.id, event.turnId, "")] = true;
+      for (const [key, tool] of Object.entries(next.tools)) {
+        if (
+          tool.agentId === agent.id &&
+          tool.turnId === event.turnId &&
+          tool.state === "running"
+        ) {
+          next.tools[key] = { ...tool, state: "aborted" };
+        }
+      }
+      for (const [key, approval] of Object.entries(next.approvals)) {
+        if (
+          approval.agentId === agent.id &&
+          approval.turnId === event.turnId &&
+          approval.state === "pending"
+        ) {
+          next.approvals[key] = { ...approval, state: "aborted" };
+        }
+      }
       if (event.error) next.errors = [...state.errors, event.error];
       break;
     case "message.delta": {
@@ -199,64 +260,79 @@ export function reduceSession(
     case "tool.started":
     case "tool.completed": {
       const key = itemKey(agent.id, event.turnId, event.itemId);
+      const priorTool = next.tools[key];
+      if (
+        event.kind === "tool.started" &&
+        priorTool?.state !== undefined &&
+        priorTool.state !== "running"
+      )
+        break;
+      const turnEnded =
+        next.completedTurns[itemKey(agent.id, event.turnId, "")];
       next.tools[key] = {
         agentId: agent.id,
         turnId: event.turnId,
         itemId: event.itemId,
         tool: event.tool,
         summary: event.summary,
-        state: event.kind === "tool.started" ? "running" : "completed",
+        state:
+          event.kind === "tool.started"
+            ? turnEnded
+              ? "aborted"
+              : "running"
+            : "completed",
         success: event.success ?? null,
       };
-      if (event.kind === "tool.started") agent.status = "tool";
-      else if (agent.status === "tool") {
-        const anotherToolRunning = Object.values(next.tools).some(
-          (tool) => tool.agentId === agent.id && tool.state === "running",
-        );
-        if (!anotherToolRunning) agent.status = "running";
-      }
       break;
     }
-    case "approval.requested":
-      next.approvals[approvalKey(agent.id, event.requestId)] = {
+    case "approval.requested": {
+      const key = approvalKey(agent.id, event.requestId);
+      next.approvals[key] = {
         agentId: agent.id,
         turnId: event.turnId,
         requestId: event.requestId,
         kind: event.approvalKind,
         summary: event.summary,
-        state: "pending",
+        state: next.resolvedApprovalKeys[key]
+          ? "resolved"
+          : next.completedTurns[itemKey(agent.id, event.turnId, "")]
+            ? "aborted"
+            : "pending",
       };
-      agent.status = "approval";
-      break;
-    case "approval.resolved": {
-      const key = approvalKey(agent.id, event.requestId);
-      const prior = next.approvals[key];
-      if (prior) next.approvals[key] = { ...prior, state: "resolved" };
-      if (agent.status === "approval") {
-        const anotherApprovalPending = Object.values(next.approvals).some(
-          (approval) =>
-            approval.agentId === agent.id && approval.state === "pending",
-        );
-        if (!anotherApprovalPending) {
-          agent.status = Object.values(next.tools).some(
-            (tool) => tool.agentId === agent.id && tool.state === "running",
-          )
-            ? "tool"
-            : "running";
-        }
-      }
       break;
     }
+    case "approval.resolved": {
+      const key = approvalKey(agent.id, event.requestId);
+      next.resolvedApprovalKeys[key] = true;
+      const prior = next.approvals[key];
+      if (prior) next.approvals[key] = { ...prior, state: "resolved" };
+      break;
+    }
+  }
+  if (["completed", "interrupted", "failed"].includes(agent.baseStatus)) {
+    agent.status = agent.baseStatus;
+  } else if (
+    Object.values(next.approvals).some(
+      (approval) =>
+        approval.agentId === agent.id && approval.state === "pending",
+    )
+  ) {
+    agent.status = "approval";
+  } else if (
+    Object.values(next.tools).some(
+      (tool) => tool.agentId === agent.id && tool.state === "running",
+    )
+  ) {
+    agent.status = "tool";
+  } else {
+    agent.status = agent.baseStatus;
   }
   return next;
 }
 
 export function agentParent(state: SessionState, agent: Agent): Agent | null {
-  const relation = agent.relationships[0];
-  if (!relation) return null;
-  const id =
-    state.threadIndex[backendThreadKey(agent.backend, relation.parentThreadId)];
-  return id ? state.agents[id]! : null;
+  const edge = agentEdges(state, agent)[0];
+  return edge ? state.agents[edge.parentId]! : null;
 }
 
 export function agentEdges(

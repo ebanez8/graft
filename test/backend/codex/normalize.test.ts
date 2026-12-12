@@ -12,6 +12,7 @@ import {
   agentEdges,
   createSession,
   reduceSession,
+  sessionEvents,
 } from "../../../src/session/model.js";
 
 function notification(
@@ -68,7 +69,7 @@ describe("Codex event normalization", () => {
       { parentId: "A002", kind: "native" },
       { parentId: "A003", kind: "fork" },
     ]);
-    expect(state.events[0]?.raw).toBe(raw);
+    expect(sessionEvents(state)[0]?.raw).toBe(raw);
   });
 
   it("maps streamed and completed message items using server timestamps", () => {
@@ -185,7 +186,7 @@ describe("Codex event normalization", () => {
       reduceSession,
       createSession("s"),
     );
-    expect(state.agents.A001?.status).toBe("running");
+    expect(state.agents.A001?.status).toBe("unknown");
     expect(state.errors).toEqual(["Retrying"]);
     expect(Object.values(state.approvals)[0]).toMatchObject({
       summary: "git status",

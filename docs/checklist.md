@@ -32,8 +32,8 @@ in the repository, not simply that implementation has begun.
 - [x] Define backend-independent event types with original payload retention.
 - [x] Reduce interleaved events into one session model with stable agent IDs.
 - [x] Map supported Codex notifications and approval requests into normalized events.
-- [ ] Validate concurrent status and relationships with a simulated backend.
-- [ ] Build a deterministic simulated backend and graph relationship tests.
+- [x] Validate concurrent status and relationships with a simulated backend.
+- [x] Build a deterministic simulated backend and graph relationship tests.
 
 ## Milestone 4 — Interface exploration
 

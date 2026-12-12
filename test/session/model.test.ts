@@ -5,6 +5,7 @@ import {
   agentEdges,
   createSession,
   reduceSession,
+  sessionEvents,
 } from "../../src/session/model.js";
 
 const base = {
@@ -111,7 +112,7 @@ describe("session reduction", () => {
       { ...base, kind: "agent.observed", threadId: "other", raw },
     ]);
     expect(agentParent(state, state.agents.A002!)).toBeNull();
-    expect(state.events[1]?.raw).toBe(raw);
+    expect(sessionEvents(state)[1]?.raw).toBe(raw);
   });
 
   it("rejects events for another session", () => {
@@ -256,5 +257,107 @@ describe("session reduction", () => {
       { parentId: "A002", kind: "native" },
       { parentId: "A003", kind: "fork" },
     ]);
+  });
+
+  it("closes active activity when the backend dies", () => {
+    const state = replay([
+      { ...base, kind: "turn.started", threadId: "main", turnId: "t" },
+      {
+        ...base,
+        kind: "tool.started",
+        threadId: "main",
+        turnId: "t",
+        itemId: "tool",
+        tool: "command",
+        summary: "Run",
+      },
+      {
+        ...base,
+        kind: "approval.requested",
+        threadId: "main",
+        turnId: "t",
+        requestId: 1,
+        approvalKind: "command",
+        summary: "Run",
+      },
+      { ...base, kind: "backend.failed", message: "process exited" },
+    ]);
+    expect(state.agents.A001?.status).toBe("failed");
+    expect(Object.values(state.tools)[0]?.state).toBe("aborted");
+    expect(Object.values(state.approvals)[0]?.state).toBe("aborted");
+    expect(state.errors).toContain("process exited");
+  });
+
+  it("does not reopen terminal tool and approval items after late events", () => {
+    const state = replay([
+      { ...base, kind: "turn.started", threadId: "main", turnId: "t" },
+      {
+        ...base,
+        kind: "tool.completed",
+        threadId: "main",
+        turnId: "t",
+        itemId: "tool",
+        tool: "command",
+        summary: "Run",
+        success: true,
+      },
+      {
+        ...base,
+        kind: "tool.started",
+        threadId: "main",
+        turnId: "t",
+        itemId: "tool",
+        tool: "command",
+        summary: "Run",
+      },
+      { ...base, kind: "approval.resolved", threadId: "main", requestId: 1 },
+      {
+        ...base,
+        kind: "approval.requested",
+        threadId: "main",
+        turnId: "t",
+        requestId: 1,
+        approvalKind: "command",
+        summary: "Run",
+      },
+    ]);
+    expect(Object.values(state.tools)[0]?.state).toBe("completed");
+    expect(Object.values(state.approvals)[0]?.state).toBe("resolved");
+    expect(state.agents.A001?.status).toBe("running");
+  });
+
+  it("keeps approval status visible while a tool starts and closes it on turn completion", () => {
+    const state = replay([
+      { ...base, kind: "turn.started", threadId: "main", turnId: "t" },
+      {
+        ...base,
+        kind: "approval.requested",
+        threadId: "main",
+        turnId: "t",
+        requestId: 1,
+        approvalKind: "command",
+        summary: "Run",
+      },
+      {
+        ...base,
+        kind: "tool.started",
+        threadId: "main",
+        turnId: "t",
+        itemId: "tool",
+        tool: "command",
+        summary: "Run",
+      },
+    ]);
+    expect(state.agents.A001?.status).toBe("approval");
+    const completed = reduceSession(state, {
+      ...base,
+      kind: "turn.completed",
+      threadId: "main",
+      turnId: "t",
+      status: "interrupted",
+    });
+    expect(completed.agents.A001?.status).toBe("interrupted");
+    expect(Object.values(completed.approvals)[0]?.state).toBe("aborted");
+    expect(Object.values(completed.tools)[0]?.state).toBe("aborted");
   });
 });

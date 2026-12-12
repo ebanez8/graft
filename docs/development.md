@@ -60,3 +60,12 @@ for a write to an ignored disposable directory. Graft declined; Codex emitted
 `serverRequest/resolved` for request ID 0, the turn completed, and the marker
 file was absent. This validates one command approval path. File-change and
 granular permission approvals remain covered by deterministic protocol tests.
+
+## Milestone 3 simulation
+
+`createDemoEvents()` supplies a fixed event sequence for interface prototypes.
+`SimulatedBackend` advances it one event at a time, so tests and mock screens
+can pause at the same concurrent state. The fixture includes Graft workers,
+a native child, a fork, active tools, two approvals, and streamed messages. Its
+`extraWorkers` option exercises denser graphs. These events are explicitly
+simulated and do not establish Codex feature support.
