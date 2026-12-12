@@ -1,0 +1,78 @@
+/** @jsxImportSource @opentui/react */
+import { act } from "react";
+import { testRender } from "@opentui/react/test-utils";
+import { mkdir, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { createDemoEvents } from "../src/backend/simulated.ts";
+import { createSession, reduceSession } from "../src/session/model.ts";
+import { Workspace } from "../src/ui/workspace.tsx";
+
+const outputDir = resolve(".local/interface-renders");
+await mkdir(outputDir, { recursive: true });
+const session = createDemoEvents("workspace-demo").reduce(
+  reduceSession,
+  createSession("workspace-demo"),
+);
+
+for (const [width, height] of [
+  [52, 20],
+  [110, 30],
+]) {
+  const setup = await testRender(
+    <Workspace
+      session={session}
+      projectName="my-project"
+      backendName="Codex"
+    />,
+    { width, height },
+  );
+  try {
+    await setup.renderOnce();
+    const initial = setup.captureCharFrame();
+    await writeFile(
+      resolve(outputDir, `workspace-${width}x${height}.txt`),
+      initial,
+    );
+    if (!initial.includes("CONVERSATION") || !initial.includes("A001 · Main"))
+      throw new Error(
+        `Workspace lost conversation or agents at ${width} columns`,
+      );
+
+    await act(async () => setup.mockInput.pressTab());
+    await setup.flush();
+    await act(async () => setup.mockInput.pressArrow("down"));
+    await setup.flush();
+    const graph = setup.captureCharFrame();
+    await writeFile(
+      resolve(outputDir, `workspace-graph-${width}x${height}.txt`),
+      graph,
+    );
+    if (!graph.includes("›") || !graph.includes("A002"))
+      throw new Error("Tab and ArrowDown did not navigate the graph");
+
+    await act(async () => setup.mockInput.pressKey("i"));
+    await setup.flush();
+    if (!setup.captureCharFrame().includes("INSPECT"))
+      throw new Error("Inspector shortcut did not open");
+
+    await act(async () => setup.mockInput.pressKey("g"));
+    await setup.flush();
+    const operations = setup.captureCharFrame();
+    await writeFile(
+      resolve(outputDir, `workspace-operations-${width}x${height}.txt`),
+      operations,
+    );
+    if (width >= 96 && !operations.includes("INSPECT"))
+      throw new Error("Operations mode lost the inspector");
+
+    await act(async () => setup.mockInput.pressKey("f"));
+    await setup.flush();
+    const fullscreen = setup.captureCharFrame();
+    if (fullscreen.includes("PROMPT"))
+      throw new Error("Fullscreen mode did not reclaim prompt space");
+  } finally {
+    await act(async () => setup.dispose());
+  }
+}
+
+console.log(`Workspace frames: ${outputDir}`);

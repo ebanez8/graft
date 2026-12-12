@@ -212,3 +212,20 @@ agent ID for selection; the 56-agent experiment now keeps that ID while
 navigating, resizing, collapsing, and expanding. This prevents an inserted row
 from silently changing which worker the user is inspecting. Layout state still
 belongs to the surrounding view.
+
+## Session-driven workspace shell (2026-12-12)
+
+`Workspace` is the first composition built from the shared session model
+rather than fixed prototype globals. It renders a scrollable transcript,
+recorded agent tree, selected-agent inspector, and a clearly disabled demo
+prompt. At 52×20 it uses one focused panel; at 110×30 it shows conversation
+and graph together. Tab, G, I, F, and graph arrows drive the same selection and
+focus state. The renderer experiment captures the initial, graph, and
+operations views at both sizes and checks full-screen prompt removal.
+
+The 110-column operations frame shows that a full-height inspector still
+wastes space with a small agent task. Its compact conversation preview starts
+at the oldest message. The next refinement should add active work context and
+show recent messages. At narrow width, G currently changes an internal mode
+without a visible layout change; that shortcut should instead go straight to
+the graph. These observations keep the shell experimental.

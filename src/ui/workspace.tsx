@@ -1,0 +1,203 @@
+import type { ScrollBoxRenderable } from "@opentui/core";
+import { useKeyboard, useTerminalDimensions } from "@opentui/react";
+import { useRef, useState } from "react";
+import { buildAgentGraph } from "../session/graph.js";
+import { graphTreeRows } from "../session/graph-layout.js";
+import type { SessionState } from "../session/model.js";
+import { AgentInspector } from "./components/agent-inspector.js";
+import { AgentTree } from "./components/agent-tree.js";
+import { ConversationView } from "./components/conversation-view.js";
+import { Panel } from "./components/panel.js";
+import { palette, spacing } from "./tokens.js";
+
+type Focus = "conversation" | "graph" | "inspector";
+type Mode = "workspace" | "operations";
+
+export interface WorkspaceProps {
+  session: SessionState;
+  projectName: string;
+  backendName: string;
+}
+
+/** A session-driven workspace for interface evaluation; prompt input follows in M5. */
+export function Workspace({
+  session,
+  projectName,
+  backendName,
+}: WorkspaceProps) {
+  const { width, height } = useTerminalDimensions();
+  const narrow = width < 96;
+  const [focus, setFocus] = useState<Focus>("conversation");
+  const [mode, setMode] = useState<Mode>("workspace");
+  const [fullscreen, setFullscreen] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const conversation = useRef<ScrollBoxRenderable | null>(null);
+
+  const graph = buildAgentGraph(session);
+  const rows = graphTreeRows(graph, collapsed);
+  const activeId =
+    selectedId && session.agents[selectedId]
+      ? selectedId
+      : (rows[0]?.agent.id ?? null);
+  const approvals = Object.values(session.approvals).filter(
+    (approval) => approval.state === "pending",
+  ).length;
+  const activeAgents = Object.values(session.agents).filter((agent) =>
+    ["thinking", "running", "tool", "approval"].includes(agent.status),
+  ).length;
+
+  useKeyboard((event) => {
+    if (event.name === "tab") {
+      setFocus((current) => (current === "graph" ? "conversation" : "graph"));
+      return;
+    }
+    if (event.name === "g") {
+      setMode((current) =>
+        current === "operations" ? "workspace" : "operations",
+      );
+      setFocus("graph");
+      setFullscreen(false);
+      return;
+    }
+    if (event.name === "c" || event.name === "escape") {
+      setFocus("conversation");
+      setMode("workspace");
+      setFullscreen(false);
+      return;
+    }
+    if (event.name === "i") {
+      setInspectorOpen((current) => !current);
+      setFocus((current) => (current === "inspector" ? "graph" : "inspector"));
+      return;
+    }
+    if (event.name === "f") {
+      setFullscreen((current) => !current);
+      return;
+    }
+    if (focus === "conversation" && conversation.current) {
+      if (event.name === "down") conversation.current.scrollTop += 3;
+      if (event.name === "up") conversation.current.scrollTop -= 3;
+      return;
+    }
+    if (focus !== "graph" || rows.length === 0) return;
+    const index = rows.findIndex((row) => row.agent.id === activeId);
+    if (event.name === "down") {
+      setSelectedId(rows[Math.min(index + 1, rows.length - 1)]!.agent.id);
+    } else if (event.name === "up") {
+      setSelectedId(rows[Math.max(index - 1, 0)]!.agent.id);
+    } else if (event.name === "left" || event.name === "right") {
+      if (!activeId) return;
+      setCollapsed((current) => {
+        const next = new Set(current);
+        if (event.name === "left") next.add(activeId);
+        else next.delete(activeId);
+        return next;
+      });
+    }
+  });
+
+  const conversationPanel = (
+    <Panel
+      title="CONVERSATION"
+      focused={focus === "conversation"}
+      height="100%"
+    >
+      <ConversationView
+        session={session}
+        focused={focus === "conversation"}
+        scrollRef={conversation}
+      />
+    </Panel>
+  );
+  const graphPanel = (
+    <Panel title="AGENTS" focused={focus === "graph"} height="100%">
+      <AgentTree
+        rows={rows}
+        selectedId={activeId}
+        maxRows={Math.max(3, height - (mode === "operations" ? 14 : 8))}
+        compact={mode === "workspace" && !narrow}
+        onSelect={(id) => {
+          setSelectedId(id);
+          setFocus("graph");
+        }}
+      />
+    </Panel>
+  );
+  const inspectorPanel = (
+    <Panel title="INSPECT" focused={focus === "inspector"} height="100%">
+      <AgentInspector session={session} graph={graph} agentId={activeId} />
+    </Panel>
+  );
+  const focusedPanel =
+    focus === "graph"
+      ? graphPanel
+      : focus === "inspector"
+        ? inspectorPanel
+        : conversationPanel;
+
+  return (
+    <box
+      style={{
+        width: "100%",
+        height: "100%",
+        flexDirection: "column",
+        backgroundColor: palette.background,
+      }}
+    >
+      <box style={{ height: 1, paddingLeft: 1 }}>
+        <text fg={palette.accent}>
+          {narrow
+            ? `GRAFT · ${projectName} · ${Object.keys(session.agents).length} agents · !${approvals}`
+            : `GRAFT  /  ${projectName}                       ${backendName.toUpperCase()}    ${Object.keys(session.agents).length} agents · ${activeAgents} active · !${approvals}`}
+        </text>
+      </box>
+      {fullscreen || narrow ? (
+        <box style={{ flexGrow: 1 }}>{focusedPanel}</box>
+      ) : mode === "operations" ? (
+        <>
+          <box
+            style={{
+              flexGrow: 1,
+              flexDirection: "row",
+              columnGap: spacing.panelGap,
+            }}
+          >
+            <box style={{ width: "44%" }}>{graphPanel}</box>
+            <box style={{ width: "55%" }}>{inspectorPanel}</box>
+          </box>
+          <box style={{ height: 6 }}>{conversationPanel}</box>
+        </>
+      ) : (
+        <>
+          <box
+            style={{
+              flexGrow: 1,
+              flexDirection: "row",
+              columnGap: spacing.panelGap,
+            }}
+          >
+            <box style={{ width: "64%" }}>{conversationPanel}</box>
+            <box style={{ width: "35%" }}>{graphPanel}</box>
+          </box>
+          {inspectorOpen && <box style={{ height: 6 }}>{inspectorPanel}</box>}
+        </>
+      )}
+      {!fullscreen && (
+        <box style={{ height: 3 }}>
+          <Panel title="PROMPT" height="100%">
+            <text fg={palette.muted}>❯ Demo session · input unavailable</text>
+          </Panel>
+        </box>
+      )}
+      <box style={{ height: 1, paddingLeft: 1 }}>
+        <text fg={palette.muted}>
+          {narrow
+            ? "Tab panels · G operations · I detail · F full"
+            : `FOCUS ${focus.toUpperCase()} · Tab panels · G operations · I detail · F full · ↑↓ ${focus === "graph" ? "select agent" : "scroll"}`}
+        </text>
+      </box>
+    </box>
+  );
+}

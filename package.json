@@ -14,6 +14,7 @@
     "test": "vitest run",
     "prototype:render": "bun experiments/interface-prototypes.tsx",
     "prototype:live": "bun experiments/interface-live.tsx",
+    "prototype:workspace": "bun experiments/workspace-render.tsx",
     "experiment:codex": "node --experimental-strip-types experiments/codex-handshake.ts",
     "integration:codex": "npm run build && node scripts/integration-codex.mjs",
     "integration:approval": "npm run build && node scripts/integration-approval.mjs"

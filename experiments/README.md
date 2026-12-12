@@ -61,6 +61,15 @@ The approval experiment captures both a full-pane split queue and a centered
 overlay over the same simulated session. Both receive mock mouse and keyboard
 input; decisions are simulated and never reach a Codex runtime.
 
+The session-driven workspace shell has a separate renderer run:
+
+```powershell
+npm.cmd run prototype:workspace
+```
+
+It captures narrow and wide frames after panel navigation, opening the
+inspector, switching to operations mode, and entering full-screen inspection.
+
 For a live native Windows PTY probe:
 
 ```powershell
