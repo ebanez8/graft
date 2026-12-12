@@ -7,14 +7,20 @@ export interface ConversationViewProps {
   session: SessionState;
   focused: boolean;
   scrollRef?: Ref<ScrollBoxRenderable>;
+  maxMessages?: number;
 }
 
 export function ConversationView({
   session,
   focused,
   scrollRef,
+  maxMessages,
 }: ConversationViewProps) {
-  const messages = Object.entries(session.messages);
+  const allMessages = Object.entries(session.messages);
+  const messages =
+    maxMessages === undefined
+      ? allMessages
+      : allMessages.slice(-Math.max(1, Math.floor(maxMessages)));
   return (
     <scrollbox
       ref={scrollRef ?? null}

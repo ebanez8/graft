@@ -46,6 +46,7 @@ in the repository, not simply that implementation has begun.
 - [x] Compare full-pane and centered approval variants with mouse and keyboard selection at both sizes.
 - [x] Extract a bounded agent tree component with stable ID selection.
 - [x] Render a session-driven workspace shell at 52×20 and 110×30 with shared focus and graph selection.
+- [x] Refine operations mode with recent conversation and visible active-work summaries.
 - [ ] Refine reusable tokens/components and capture real terminal screenshots.
 
 ## Milestones 5–10

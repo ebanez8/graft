@@ -38,6 +38,15 @@ for (const [width, height] of [
         `Workspace lost conversation or agents at ${width} columns`,
       );
 
+    if (width < 96) {
+      await act(async () => setup.mockInput.pressKey("g"));
+      await setup.flush();
+      if (!setup.captureCharFrame().includes("AGENTS"))
+        throw new Error("G did not open the narrow graph");
+      await act(async () => setup.mockInput.pressKey("c"));
+      await setup.flush();
+    }
+
     await act(async () => setup.mockInput.pressTab());
     await setup.flush();
     await act(async () => setup.mockInput.pressArrow("down"));
@@ -64,6 +73,15 @@ for (const [width, height] of [
     );
     if (width >= 96 && !operations.includes("INSPECT"))
       throw new Error("Operations mode lost the inspector");
+    if (
+      width >= 96 &&
+      (!operations.includes("Run npm test") ||
+        !operations.includes("Checking authorization paths"))
+    ) {
+      throw new Error(
+        "Operations mode lost current activity or recent message",
+      );
+    }
 
     await act(async () => setup.mockInput.pressKey("f"));
     await setup.flush();

@@ -229,3 +229,11 @@ at the oldest message. The next refinement should add active work context and
 show recent messages. At narrow width, G currently changes an internal mode
 without a visible layout change; that shortcut should instead go straight to
 the graph. These observations keep the shell experimental.
+
+The next render split the operations detail column into inspector and active
+work, sorted with pending approvals first. Its short conversation strip now
+shows the latest message. The activity panel initially allocated a blank line
+after each of four workers, which pushed every summary out of the visible
+area; three compact two-line entries fixed the measured frame. At 52 columns,
+G now opens the graph directly. The renderer checks these outcomes rather than
+only checking that panel titles appeared.

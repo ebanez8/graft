@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { buildAgentGraph } from "../session/graph.js";
 import { graphTreeRows } from "../session/graph-layout.js";
 import type { SessionState } from "../session/model.js";
+import { ActivityView } from "./components/activity-view.js";
 import { AgentInspector } from "./components/agent-inspector.js";
 import { AgentTree } from "./components/agent-tree.js";
 import { ConversationView } from "./components/conversation-view.js";
@@ -54,6 +55,10 @@ export function Workspace({
       return;
     }
     if (event.name === "g") {
+      if (narrow) {
+        setFocus("graph");
+        return;
+      }
       setMode((current) =>
         current === "operations" ? "workspace" : "operations",
       );
@@ -130,6 +135,20 @@ export function Workspace({
       <AgentInspector session={session} graph={graph} agentId={activeId} />
     </Panel>
   );
+  const recentConversationPanel = (
+    <Panel
+      title="RECENT CONVERSATION"
+      focused={focus === "conversation"}
+      height="100%"
+    >
+      <ConversationView
+        session={session}
+        focused={focus === "conversation"}
+        scrollRef={conversation}
+        maxMessages={1}
+      />
+    </Panel>
+  );
   const focusedPanel =
     focus === "graph"
       ? graphPanel
@@ -165,9 +184,18 @@ export function Workspace({
             }}
           >
             <box style={{ width: "44%" }}>{graphPanel}</box>
-            <box style={{ width: "55%" }}>{inspectorPanel}</box>
+            <box
+              style={{ width: "55%", height: "100%", flexDirection: "column" }}
+            >
+              <box style={{ height: "48%" }}>{inspectorPanel}</box>
+              <box style={{ height: "52%" }}>
+                <Panel title="ACTIVE NOW" height="100%">
+                  <ActivityView session={session} />
+                </Panel>
+              </box>
+            </box>
           </box>
-          <box style={{ height: 6 }}>{conversationPanel}</box>
+          <box style={{ height: 6 }}>{recentConversationPanel}</box>
         </>
       ) : (
         <>
@@ -194,7 +222,7 @@ export function Workspace({
       <box style={{ height: 1, paddingLeft: 1 }}>
         <text fg={palette.muted}>
           {narrow
-            ? "Tab panels · G operations · I detail · F full"
+            ? "Tab panels · G graph · I detail · F full"
             : `FOCUS ${focus.toUpperCase()} · Tab panels · G operations · I detail · F full · ↑↓ ${focus === "graph" ? "select agent" : "scroll"}`}
         </text>
       </box>
