@@ -188,3 +188,20 @@ text markers for every agent status, spacing tokens, and a focus-aware panel.
 Prototype renders import these pieces from the project root, which removes the
 earlier copied dependency probe. Layout choice and the approval surface remain
 experimental; the tokens provide a common basis for comparing refinements.
+
+## Approval surface comparison (2026-12-12)
+
+The first split approval queue gave the request list and detail separate full
+panels. At 110×30, most of both panels was empty; at 52×20, the stack occupied
+the entire canvas. A second working variant places a compact decision card over
+conversation and agent context derived from the same simulated session. Its
+request list and selected detail fit at 52×20, while the 110×30 view still
+shows the current transcript and graph around the card. The overlay leaves the
+underlying session recognizable, which helps explain which worker is asking.
+
+The overlay is the leading design. The split variant remains in the renderer
+experiment for comparison. Both variants pass mouse selection, arrow selection,
+and an explicit simulated decline. The card does not yet expose every real
+Codex approval option; those choices must come from the adapter rather than a
+mock shortcut. Further review should soften the backdrop and test several
+long command lines before this becomes the production approval component.

@@ -594,9 +594,14 @@ const approvalState = approvalEvents
   .slice(0, approvalCutoff)
   .reduce(reduceSession, createSession("approval-queue"));
 const approvalRequests = Object.values(approvalState.approvals);
+const approvalGraphRows = graphTreeRows(buildAgentGraph(approvalState));
 
-function ApprovalQueue() {
-  const { width } = useTerminalDimensions();
+function ApprovalQueue({
+  presentation,
+}: {
+  presentation: "split" | "centered";
+}) {
+  const { width, height } = useTerminalDimensions();
   const narrow = width < 96;
   const [selected, setSelected] = useState(0);
   const [decisions, setDecisions] = useState<
@@ -620,6 +625,121 @@ function ApprovalQueue() {
       }));
     }
   });
+  if (presentation === "centered") {
+    const dialogWidth = Math.min(width - 2, 76);
+    const dialogHeight = narrow ? 12 : 9;
+    return (
+      <box
+        style={{
+          width: "100%",
+          height: "100%",
+          flexDirection: "column",
+          backgroundColor: palette.background,
+        }}
+      >
+        <box style={{ height: 1, paddingLeft: 1 }}>
+          <text fg={palette.accent}>GRAFT / my-project · SIMULATED</text>
+        </box>
+        <box style={{ height: 1, paddingLeft: 1 }}>
+          <text fg={palette.muted}>
+            {Object.keys(approvalState.agents).length} agents · {remaining}{" "}
+            decisions waiting
+          </text>
+        </box>
+        <box style={{ flexGrow: 1, flexDirection: "row", columnGap: 1 }}>
+          <Panel
+            title="CONVERSATION"
+            width={narrow ? "100%" : "64%"}
+            height="100%"
+          >
+            {Object.values(approvalState.messages)
+              .slice(0, 5)
+              .map((message) => (
+                <box key={message.itemId} style={{ flexDirection: "column" }}>
+                  <text fg={palette.muted}>
+                    {message.role === "user"
+                      ? "YOU"
+                      : `${message.agentId} · ${approvalState.agents[message.agentId]?.name}`}
+                  </text>
+                  <text fg={palette.text}>{message.text}</text>
+                </box>
+              ))}
+          </Panel>
+          {!narrow && (
+            <Panel title="AGENTS" width="35%" height="100%">
+              <AgentRows rows={approvalGraphRows} selected={0} compact />
+            </Panel>
+          )}
+        </box>
+        <box
+          style={{
+            position: "absolute",
+            zIndex: 10,
+            top: Math.max(3, Math.floor((height - dialogHeight) / 2)),
+            left: Math.max(1, Math.floor((width - dialogWidth) / 2)),
+            width: dialogWidth,
+            height: dialogHeight,
+          }}
+        >
+          <Panel
+            title={`APPROVALS · ${remaining} PENDING`}
+            width="100%"
+            height="100%"
+            focused
+          >
+            <box
+              style={{
+                flexDirection: narrow ? "column" : "row",
+                width: "100%",
+                height: "100%",
+                columnGap: narrow ? 0 : 2,
+              }}
+            >
+              <box
+                style={{
+                  width: narrow ? "100%" : "34%",
+                  height: narrow ? 5 : "100%",
+                  flexDirection: "column",
+                }}
+              >
+                <text fg={palette.muted}>REQUESTS</text>
+                {approvalRequests.map((item, index) => (
+                  <text
+                    key={item.requestId}
+                    fg={index === selected ? palette.accent : palette.text}
+                    onMouseDown={() => setSelected(index)}
+                  >
+                    {index === selected ? "›" : " "}{" "}
+                    {decisions[String(item.requestId)] ? "✓" : "!"}{" "}
+                    {item.agentId} {item.kind}
+                  </text>
+                ))}
+              </box>
+              <box style={{ flexGrow: 1, flexDirection: "column" }}>
+                <text fg={palette.muted}>SELECTED REQUEST</text>
+                <text fg={palette.accent}>
+                  {request.agentId} ·{" "}
+                  {approvalState.agents[request.agentId]?.name}
+                </text>
+                <text fg={palette.text}>{request.summary}</text>
+                <text fg={palette.muted}>
+                  {request.kind} · turn {request.turnId}
+                </text>
+                <text fg={palette.warning}>
+                  {decisions[String(request.requestId)]
+                    ? `SIMULATED ${decisions[String(request.requestId)]}`
+                    : "Awaiting your decision"}
+                </text>
+              </box>
+            </box>
+          </Panel>
+        </box>
+        <box style={{ height: 1, paddingLeft: 1 }}>
+          <text fg={palette.muted}>↑↓ select · A approve once · D decline</text>
+        </box>
+      </box>
+    );
+  }
   const list = (
     <Panel
       title={`REQUESTS · ${remaining} PENDING`}
@@ -899,43 +1019,70 @@ if (import.meta.main) {
     });
   }
 
-  for (const [width, height] of [
-    [52, 20],
-    [110, 30],
-  ]) {
-    const approvals = await testRender(<ApprovalQueue />, { width, height });
-    try {
-      await approvals.renderOnce();
-      const initial = approvals.captureCharFrame();
-      await writeFile(
-        resolve(outputDir, `approvals-${width}x${height}.txt`),
-        initial,
+  for (const presentation of ["split", "centered"] as const) {
+    for (const [width, height] of [
+      [52, 20],
+      [110, 30],
+    ]) {
+      const approvals = await testRender(
+        <ApprovalQueue presentation={presentation} />,
+        { width, height },
       );
-      if (!initial.includes("2 PENDING"))
-        throw new Error("Approval queue lost a request");
-      await act(async () => {
-        approvals.mockInput.pressArrow("down");
-      });
-      await approvals.flush();
-      if (!approvals.captureCharFrame().includes("A004 · Tests"))
-        throw new Error("Approval selection did not change");
-      await act(async () => {
-        approvals.mockInput.pressKey("d");
-      });
-      await approvals.flush();
-      if (
-        !approvals.captureCharFrame().includes("SIMULATED declined") ||
-        !approvals.captureCharFrame().includes("1 PENDING")
-      ) {
-        throw new Error("Explicit mock decline did not update the queue");
+      try {
+        await approvals.renderOnce();
+        const initial = approvals.captureCharFrame();
+        await writeFile(
+          resolve(
+            outputDir,
+            `approvals-${presentation}-${width}x${height}.txt`,
+          ),
+          initial,
+        );
+        if (!initial.includes("2 PENDING"))
+          throw new Error("Approval queue lost a request");
+        const requestRow = initial
+          .split("\n")
+          .findIndex((line) => line.includes("A004 command"));
+        const requestLine = initial.split("\n")[requestRow];
+        const requestColumn = requestLine?.indexOf("A004 command");
+        if (requestRow < 0 || requestColumn === undefined || requestColumn < 0)
+          throw new Error("Second approval is not visible for mouse selection");
+        await act(async () => {
+          await approvals.mockMouse.click(requestColumn + 2, requestRow);
+        });
+        await approvals.flush();
+        if (!approvals.captureCharFrame().includes("A004 · Tests"))
+          throw new Error("Mouse did not select the second approval");
+        await act(async () => {
+          approvals.mockInput.pressArrow("up");
+        });
+        await approvals.flush();
+        if (!approvals.captureCharFrame().includes("A002 · Authentication"))
+          throw new Error("ArrowUp did not select the first approval");
+        await act(async () => {
+          approvals.mockInput.pressArrow("down");
+        });
+        await approvals.flush();
+        if (!approvals.captureCharFrame().includes("A004 · Tests"))
+          throw new Error("Approval selection did not change");
+        await act(async () => {
+          approvals.mockInput.pressKey("d");
+        });
+        await approvals.flush();
+        if (
+          !approvals.captureCharFrame().includes("SIMULATED declined") ||
+          !approvals.captureCharFrame().includes("1 PENDING")
+        ) {
+          throw new Error("Explicit mock decline did not update the queue");
+        }
+        console.log(
+          `approval queue ${presentation} ${width}x${height}: ${resolve(outputDir, `approvals-${presentation}-${width}x${height}.txt`)}`,
+        );
+      } finally {
+        await act(async () => {
+          await approvals.dispose();
+        });
       }
-      console.log(
-        `approval queue ${width}x${height}: ${resolve(outputDir, `approvals-${width}x${height}.txt`)}`,
-      );
-    } finally {
-      await act(async () => {
-        await approvals.dispose();
-      });
     }
   }
 }

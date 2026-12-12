@@ -57,6 +57,10 @@ selects a graph row in the operations layout. Additional fixtures exercise a
 branch collapse and expansion, and two simulated approvals. The frames are render artifacts, not screenshots
 of a live terminal window.
 
+The approval experiment captures both a full-pane split queue and a centered
+overlay over the same simulated session. Both receive mock mouse and keyboard
+input; decisions are simulated and never reach a Codex runtime.
+
 For a live native Windows PTY probe:
 
 ```powershell
