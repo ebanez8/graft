@@ -1,10 +1,12 @@
 import type { ScrollBoxRenderable } from "@opentui/core";
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { buildAgentGraph } from "../session/graph.js";
 import { graphTreeRows } from "../session/graph-layout.js";
+import type { ApprovalAction } from "../session/events.js";
 import type { SessionState } from "../session/model.js";
 import { ActivityView } from "./components/activity-view.js";
+import { ApprovalQueue } from "./components/approval-queue.js";
 import { AgentInspector } from "./components/agent-inspector.js";
 import { AgentTree } from "./components/agent-tree.js";
 import { ConversationView } from "./components/conversation-view.js";
@@ -12,7 +14,7 @@ import { Panel } from "./components/panel.js";
 import { PromptEditor } from "./components/prompt-editor.js";
 import { palette, spacing } from "./tokens.js";
 
-type Focus = "conversation" | "graph" | "inspector" | "prompt";
+type Focus = "conversation" | "graph" | "inspector" | "prompt" | "approval";
 type Mode = "workspace" | "operations";
 
 export interface WorkspaceProps {
@@ -21,6 +23,10 @@ export interface WorkspaceProps {
   backendName: string;
   onPrompt?: (text: string) => Promise<void> | void;
   onPromptError?: (error: Error) => void;
+  onApproval?: (
+    requestId: number | string,
+    action: ApprovalAction,
+  ) => Promise<void> | void;
 }
 
 /** A session-driven workspace with capability-aware prompt input. */
@@ -30,6 +36,7 @@ export function Workspace({
   backendName,
   onPrompt,
   onPromptError,
+  onApproval,
 }: WorkspaceProps) {
   const { width, height } = useTerminalDimensions();
   const narrow = width < 96;
@@ -41,6 +48,13 @@ export function Workspace({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [promptError, setPromptError] = useState<string | null>(null);
+  const [approvalError, setApprovalError] = useState<string | null>(null);
+  const [approvalIndex, setApprovalIndex] = useState(0);
+  const [respondingIds, setRespondingIds] = useState<
+    ReadonlySet<number | string>
+  >(new Set());
+  const respondingRef = useRef(new Set<number | string>());
+  const previousFocus = useRef<Focus>("conversation");
   const conversation = useRef<ScrollBoxRenderable | null>(null);
   const savedConversationScroll = useRef(0);
   const attachConversation = useCallback((node: ScrollBoxRenderable | null) => {
@@ -60,19 +74,88 @@ export function Workspace({
     selectedId && session.agents[selectedId]
       ? selectedId
       : (rows[0]?.agent.id ?? null);
-  const approvals = Object.values(session.approvals).filter(
+  const pendingApprovals = Object.values(session.approvals).filter(
     (approval) => approval.state === "pending",
-  ).length;
+  );
+  const approvals = pendingApprovals.length;
+  const previousApprovalCount = useRef(approvals);
+  const selectedApproval =
+    pendingApprovals[Math.min(approvalIndex, approvals - 1)];
+  useEffect(() => {
+    if (approvals > previousApprovalCount.current && focus !== "approval") {
+      previousFocus.current = focus;
+      setFocus("approval");
+      setFullscreen(false);
+    }
+    if (approvals === 0 && focus === "approval") {
+      setFocus(previousFocus.current);
+    }
+    const pendingIds = new Set(pendingApprovals.map((item) => item.requestId));
+    if ([...respondingRef.current].some((id) => !pendingIds.has(id))) {
+      respondingRef.current = new Set(
+        [...respondingRef.current].filter((id) => pendingIds.has(id)),
+      );
+      setRespondingIds(new Set(respondingRef.current));
+    }
+    previousApprovalCount.current = approvals;
+  }, [approvals, focus, pendingApprovals]);
+
+  function answerApproval(action: ApprovalAction) {
+    if (
+      !onApproval ||
+      !selectedApproval ||
+      !selectedApproval.actions.includes(action) ||
+      respondingRef.current.has(selectedApproval.requestId)
+    )
+      return;
+    const requestId = selectedApproval.requestId;
+    respondingRef.current.add(requestId);
+    setRespondingIds(new Set(respondingRef.current));
+    setApprovalError(null);
+    void Promise.resolve()
+      .then(() => onApproval(requestId, action))
+      .catch((cause: unknown) => {
+        respondingRef.current.delete(requestId);
+        setRespondingIds(new Set(respondingRef.current));
+        setApprovalError(
+          cause instanceof Error ? cause.message : String(cause),
+        );
+      });
+  }
   const activeAgents = Object.values(session.agents).filter((agent) =>
     ["thinking", "running", "tool", "approval"].includes(agent.status),
   ).length;
 
   useKeyboard((event) => {
+    if (focus === "approval") {
+      if (event.name === "up")
+        setApprovalIndex((index) => Math.max(0, index - 1));
+      else if (event.name === "down")
+        setApprovalIndex((index) => Math.min(approvals - 1, index + 1));
+      else if (event.name === "p" || event.name === "escape")
+        setFocus(previousFocus.current);
+      else {
+        const action = {
+          a: "allow-once",
+          s: "allow-session",
+          d: "deny",
+          x: "cancel",
+        }[event.name] as ApprovalAction | undefined;
+        if (action) answerApproval(action);
+      }
+      return;
+    }
     if (focus === "prompt") {
       if (event.name === "escape") {
         event.stopPropagation();
         setFocus("conversation");
       }
+      return;
+    }
+    if (event.name === "p" && approvals > 0) {
+      previousFocus.current = focus;
+      setFocus("approval");
+      setFullscreen(false);
       return;
     }
     if (onPrompt && event.name === "return") {
@@ -197,6 +280,24 @@ export function Workspace({
         ? inspectorPanel
         : conversationPanel;
 
+  const approvalPanel = (
+    <ApprovalQueue
+      session={session}
+      approvals={pendingApprovals}
+      selected={Math.min(approvalIndex, approvals - 1)}
+      narrow={narrow}
+      respondingIds={respondingIds}
+      visibleCount={
+        narrow
+          ? Math.max(2, Math.floor(height * 0.35) - 4)
+          : Math.max(3, height - 10)
+      }
+      interactive={onApproval !== undefined}
+      onSelect={setApprovalIndex}
+      onAction={answerApproval}
+    />
+  );
+
   return (
     <box
       style={{
@@ -213,7 +314,9 @@ export function Workspace({
             : `GRAFT  /  ${projectName}                       ${backendName.toUpperCase()}    ${Object.keys(session.agents).length} agents · ${activeAgents} active · !${approvals}`}
         </text>
       </box>
-      {fullscreen || narrow ? (
+      {focus === "approval" ? (
+        <box style={{ flexGrow: 1 }}>{approvalPanel}</box>
+      ) : fullscreen || narrow ? (
         <box style={{ flexGrow: 1 }}>{focusedPanel}</box>
       ) : mode === "operations" ? (
         <>
@@ -280,18 +383,28 @@ export function Workspace({
         </box>
       )}
       <box style={{ height: 1, paddingLeft: 1 }}>
-        <text fg={promptError ? palette.danger : palette.muted}>
-          {promptError
-            ? `Prompt failed: ${promptError}`
-            : focus === "prompt"
-              ? width < 70
-                ? "Ctrl+Enter send · Esc panels"
-                : "PROMPT · Enter newline · Ctrl+Enter send · Esc panels"
-              : narrow
-                ? width < 48
-                  ? "Tab panels · G graph · I detail"
-                  : "Tab panels · G graph · I detail · F full"
-                : `FOCUS ${focus.toUpperCase()} · Tab panels · G operations · I detail · F full · ↑↓ ${focus === "graph" ? "select agent" : "scroll"}`}
+        <text
+          fg={promptError || approvalError ? palette.danger : palette.muted}
+        >
+          {approvalError
+            ? `Approval failed: ${approvalError}`
+            : promptError
+              ? `Prompt failed: ${promptError}`
+              : focus === "approval"
+                ? narrow
+                  ? width < 60
+                    ? "↑↓ select · A once · S session · D deny · P back"
+                    : "↑↓ requests · A once · S session · D deny · X cancel · P back"
+                  : "↑↓ requests · A allow once · S allow session · D deny · X cancel · P close"
+                : focus === "prompt"
+                  ? width < 70
+                    ? "Ctrl+Enter send · Esc panels"
+                    : "PROMPT · Enter newline · Ctrl+Enter send · Esc panels"
+                  : narrow
+                    ? width < 48
+                      ? "Tab panels · G graph · I detail"
+                      : "Tab panels · G graph · I detail · F full"
+                    : `FOCUS ${focus.toUpperCase()} · Tab panels · G operations · I detail · F full · ↑↓ ${focus === "graph" ? "select agent" : "scroll"}`}
         </text>
       </box>
     </box>

@@ -300,3 +300,20 @@ The prompt panel grows to four or five rows when enabled, depending on terminal
 height. The footer changes to a short prompt-specific hint in narrow windows.
 Live Codex submission and streamed transcript updates remain the next step;
 the callback is currently exercised with a simulated receiver.
+
+## Approval queue in the workspace (2026-12-12)
+
+The earlier split and centered approval experiments led to a full main-area
+queue. A new request opens it automatically; P opens or closes it later. A
+single-line request list keeps multiple agents visible in a narrow terminal,
+while the selected request shows its agent, reason, target, and only supported
+actions. Arrow keys and mouse select requests; A, S, D, and X explicitly answer
+when available. A response remains visibly pending until Codex resolves it.
+The editor draft remains mounted below the queue.
+
+`npm.cmd run prototype:approvals` captured 52×20 and 110×30 frames and checked
+selection, unavailable-action blocking, and explicit denial. The first narrow
+render hid the second request and clipped Cancel; compact one-line rows and
+removing a redundant turn label restored both. At 52×20 all four actions now
+fit. A 40-column live terminal and several simultaneous real approvals still
+need validation. Demo sessions display their queue as read-only.

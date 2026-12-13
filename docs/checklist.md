@@ -61,6 +61,7 @@ in the repository, not simply that implementation has begun.
   - [x] Add a tested Codex-to-session bridge for prompts, events, interruption, and unexpected exit.
   - [x] Run a harmless real Windows Codex turn through the normalized session controller.
   - [x] Normalize approval details and supported actions, with explicit Codex response mapping.
+  - [x] Integrate a responsive approval queue with keyboard and mouse selection and explicit actions.
   - [ ] Connect live Codex submission, streaming, and commands.
 - [ ] Live, navigable agent graph and inspector.
 - [ ] Manual worker orchestration with capability-aware controls.
