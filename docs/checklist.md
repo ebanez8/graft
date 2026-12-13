@@ -59,6 +59,7 @@ in the repository, not simply that implementation has begun.
   - [x] Validate a multiline prompt editor with explicit submit and draft recovery.
   - [x] Integrate editor focus and submit shortcuts into the responsive workspace.
   - [x] Add a tested Codex-to-session bridge for prompts, events, interruption, and unexpected exit.
+  - [x] Run a harmless real Windows Codex turn through the normalized session controller.
   - [ ] Connect live Codex submission, streaming, and commands.
 - [ ] Live, navigable agent graph and inspector.
 - [ ] Manual worker orchestration with capability-aware controls.

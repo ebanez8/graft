@@ -96,6 +96,14 @@ deltas; the same probe completed when run with network access. This matches the
 earlier sandbox/network distinction. The probe now logs method and item-type
 counts on success, and non-sensitive counts on failure.
 
+`npm.cmd run integration:session` then exercised the production `CodexSession`
+controller on native Windows Codex 0.177.1. One harmless turn completed with one
+normalized user message, one completed assistant message, nine session events,
+and a clean app-server exit (code 0). This confirms that the controller's
+subscription and reduction path handles the real event sequence without
+duplicating the submitted prompt. It does not yet exercise approval responses
+or a live terminal renderer through that controller.
+
 ## Next protocol experiments
 
 1. Terminate the app-server process mid-turn and verify owned-tree cleanup.
