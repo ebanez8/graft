@@ -50,6 +50,10 @@ The installed 0.177.1 schema distinguishes command/file replies of
 mapper accepts only explicit choices. It can grant the entire requested network
 or file-system permission profile for a turn or session, or grant nothing.
 Partial grants and command policy amendment variants are not exposed yet.
+The normalized approval model now carries the reason, command or requested
+permissions, and the actions Graft can actually answer. Its `allow-once`,
+`allow-session`, `deny`, and (where available) `cancel` intents map to Codex
+responses in the controller. No response is sent until the user picks an action.
 The `thread/start` response exposes effective approval policy, reviewer, and
 sandbox; Graft checks these before its live approval probe because managed
 configuration may override requested settings.

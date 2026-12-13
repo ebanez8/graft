@@ -199,6 +199,8 @@ export function createDemoEvents(
     requestId: "approval-auth",
     approvalKind: "fileChange",
     summary: "Modify src/auth.ts",
+    details: ["Grant root: src/auth.ts"],
+    actions: ["allow-once", "allow-session", "deny", "cancel"],
   });
   events.push({
     ...base(),
@@ -208,6 +210,8 @@ export function createDemoEvents(
     requestId: "approval-tests",
     approvalKind: "command",
     summary: "Run npm test",
+    details: ["Directory: project root"],
+    actions: ["allow-once", "allow-session", "deny", "cancel"],
   });
   events.push({
     ...base(),

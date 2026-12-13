@@ -72,6 +72,25 @@ export function normalizeCodexApproval(
       : approval.kind === "fileChange"
         ? (approval.grantRoot ?? "File change approval")
         : "Permission approval";
+  const details =
+    approval.kind === "command"
+      ? [
+          ...(approval.cwd ? [`Directory: ${approval.cwd}`] : []),
+          ...(approval.networkApprovalContext
+            ? [
+                `Network: ${approval.networkApprovalContext.protocol}://${approval.networkApprovalContext.host}`,
+              ]
+            : []),
+        ]
+      : approval.kind === "fileChange"
+        ? approval.grantRoot
+          ? [`Grant root: ${approval.grantRoot}`]
+          : []
+        : [
+            `Directory: ${approval.cwd}`,
+            `Requested: ${JSON.stringify(approval.requestedPermissions)}`,
+          ];
+  if (approval.reason) details.unshift(`Reason: ${approval.reason}`);
   return {
     kind: "approval.requested",
     sessionId,
@@ -82,6 +101,11 @@ export function normalizeCodexApproval(
     requestId: approval.requestId,
     approvalKind: approval.kind,
     summary,
+    details,
+    actions:
+      approval.kind === "permissions"
+        ? ["allow-once", "allow-session", "deny"]
+        : ["allow-once", "allow-session", "deny", "cancel"],
     raw: approval.rawParams,
   };
 }

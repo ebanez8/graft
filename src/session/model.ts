@@ -1,4 +1,9 @@
-import type { AgentRelationship, AgentStatus, GraftEvent } from "./events.js";
+import type {
+  AgentRelationship,
+  AgentStatus,
+  ApprovalAction,
+  GraftEvent,
+} from "./events.js";
 
 export interface Agent {
   id: string;
@@ -38,6 +43,8 @@ export interface Approval {
   requestId: number | string;
   kind: "command" | "fileChange" | "permissions";
   summary: string;
+  details: string[];
+  actions: ApprovalAction[];
   state: "pending" | "resolved" | "aborted";
 }
 
@@ -308,6 +315,8 @@ export function reduceSession(
         requestId: event.requestId,
         kind: event.approvalKind,
         summary: event.summary,
+        details: event.details,
+        actions: event.actions,
         state: next.resolvedApprovalKeys[key]
           ? "resolved"
           : next.completedTurns[itemKey(agent.id, event.turnId, "")]

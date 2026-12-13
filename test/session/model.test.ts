@@ -188,6 +188,8 @@ describe("session reduction", () => {
         requestId: 1,
         approvalKind: "command",
         summary: "A",
+        details: [],
+        actions: ["deny"],
       },
       {
         ...base,
@@ -197,6 +199,8 @@ describe("session reduction", () => {
         requestId: 2,
         approvalKind: "command",
         summary: "B",
+        details: [],
+        actions: ["deny"],
       },
       { ...base, kind: "approval.resolved", threadId: "main", requestId: 1 },
     ]);
@@ -279,6 +283,8 @@ describe("session reduction", () => {
         requestId: 1,
         approvalKind: "command",
         summary: "Run",
+        details: [],
+        actions: ["deny"],
       },
       { ...base, kind: "backend.failed", message: "process exited" },
     ]);
@@ -319,6 +325,8 @@ describe("session reduction", () => {
         requestId: 1,
         approvalKind: "command",
         summary: "Run",
+        details: [],
+        actions: ["deny"],
       },
     ]);
     expect(Object.values(state.tools)[0]?.state).toBe("completed");
@@ -337,6 +345,8 @@ describe("session reduction", () => {
         requestId: 1,
         approvalKind: "command",
         summary: "Run",
+        details: [],
+        actions: ["deny"],
       },
       {
         ...base,

@@ -5,8 +5,8 @@ import {
   reduceSession,
   type SessionState,
 } from "../../session/model.js";
-import type { GraftEvent } from "../../session/events.js";
-import type { ApprovalRequest } from "./approval.js";
+import type { ApprovalAction, GraftEvent } from "../../session/events.js";
+import type { ApprovalChoice, ApprovalRequest } from "./approval.js";
 import {
   CodexClient,
   type CodexNotification,
@@ -30,6 +30,7 @@ export interface CodexSessionClient {
   startThread(cwd: string): Promise<CodexThread>;
   sendPrompt(threadId: string, text: string): Promise<CodexTurn>;
   interruptTurn(threadId: string, turnId: string): Promise<void>;
+  respondToApproval(requestId: number | string, choice: ApprovalChoice): void;
   disconnect(): Promise<CodexProcessExit>;
 }
 
@@ -137,6 +138,39 @@ export class CodexSession {
     const turn = this.activeTurn;
     if (!turn) throw new Error("No active turn to interrupt");
     await this.client.interruptTurn(turn.threadId, turn.turnId);
+  }
+
+  respondToApproval(requestId: number | string, action: ApprovalAction): void {
+    if (this.stopped) throw new Error("Codex session is closed");
+    const approval = Object.values(this.state.approvals).find(
+      (candidate) =>
+        candidate.requestId === requestId && candidate.state === "pending",
+    );
+    if (!approval) throw new Error(`No pending approval ${requestId}`);
+    if (!approval.actions.includes(action)) {
+      throw new Error(`Action ${action} is unavailable for this approval`);
+    }
+    const choice: ApprovalChoice =
+      approval.kind === "permissions"
+        ? action === "deny"
+          ? { kind: "permissions", grant: "none" }
+          : {
+              kind: "permissions",
+              grant: "requested",
+              scope: action === "allow-session" ? "session" : "turn",
+            }
+        : {
+            kind: approval.kind,
+            decision:
+              action === "allow-once"
+                ? "accept"
+                : action === "allow-session"
+                  ? "acceptForSession"
+                  : action === "deny"
+                    ? "decline"
+                    : "cancel",
+          };
+    this.client.respondToApproval(requestId, choice);
   }
 
   stop(): Promise<CodexProcessExit> {

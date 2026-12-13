@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { ApprovalRequest } from "../../../src/backend/codex/approval.js";
+import type {
+  ApprovalChoice,
+  ApprovalRequest,
+} from "../../../src/backend/codex/approval.js";
 import type {
   CodexNotification,
   CodexThread,
@@ -19,6 +22,7 @@ class FakeClient implements CodexSessionClient {
   readonly approvalListeners = new Set<(value: ApprovalRequest) => void>();
   readonly errorListeners = new Set<(value: Error) => void>();
   readonly interrupts: Array<[string, string]> = [];
+  readonly approvalResponses: Array<[number | string, ApprovalChoice]> = [];
   readonly exit: Promise<CodexProcessExit>;
   private resolveExit!: (exit: CodexProcessExit) => void;
   private resolveTurn!: (outcome: TurnOutcome) => void;
@@ -62,6 +66,9 @@ class FakeClient implements CodexSessionClient {
   }
   async interruptTurn(threadId: string, turnId: string): Promise<void> {
     this.interrupts.push([threadId, turnId]);
+  }
+  respondToApproval(requestId: number | string, choice: ApprovalChoice): void {
+    this.approvalResponses.push([requestId, choice]);
   }
   async disconnect(): Promise<CodexProcessExit> {
     this.disconnectCalls += 1;
@@ -165,5 +172,33 @@ describe("Codex session controller", () => {
     await session.stop();
     await session.stop();
     expect(client.disconnectCalls).toBe(1);
+  });
+
+  it("maps only offered approval actions to Codex responses", async () => {
+    const client = new FakeClient();
+    const session = new CodexSession(client, "graft-approval");
+    await session.startThread("C:/workspace");
+    client.approve({
+      kind: "permissions",
+      requestId: 8,
+      threadId: "main",
+      turnId: "turn-1",
+      itemId: "permission-1",
+      reason: "Need network",
+      rawParams: {},
+      cwd: "C:/workspace",
+      requestedPermissions: { network: { enabled: true } },
+    });
+    const approval = Object.values(session.snapshot.approvals)[0];
+    expect(approval?.details).toContain("Reason: Need network");
+    expect(approval?.actions).toEqual(["allow-once", "allow-session", "deny"]);
+    expect(() => session.respondToApproval(8, "cancel")).toThrow("unavailable");
+    expect(client.approvalResponses).toHaveLength(0);
+    session.respondToApproval(8, "deny");
+    expect(client.approvalResponses).toEqual([
+      [8, { kind: "permissions", grant: "none" }],
+    ]);
+    expect(() => session.respondToApproval(9, "deny")).toThrow("No pending");
+    await session.stop();
   });
 });

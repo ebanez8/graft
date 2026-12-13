@@ -16,6 +16,9 @@ export type AgentRelationship = {
   task?: string;
 };
 
+/** User intent, independent of a backend's approval response schema. */
+export type ApprovalAction = "allow-once" | "allow-session" | "deny" | "cancel";
+
 interface EventBase {
   sessionId: string;
   backend: string;
@@ -74,6 +77,8 @@ export type GraftEvent =
       requestId: number | string;
       approvalKind: "command" | "fileChange" | "permissions";
       summary: string;
+      details: string[];
+      actions: ApprovalAction[];
     })
   | (ThreadEvent & {
       kind: "approval.resolved";
