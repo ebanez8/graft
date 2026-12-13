@@ -41,6 +41,7 @@ export class CodexSession {
   private readonly unsubscribers: Array<() => void> = [];
   private mainThreadId: string | null = null;
   private activeTurn: CodexTurn | null = null;
+  private startingTurn: Promise<CodexTurn> | null = null;
   private stopped = false;
   private stopPromise: Promise<CodexProcessExit> | null = null;
 
@@ -106,6 +107,10 @@ export class CodexSession {
       : null;
   }
 
+  get hasActiveTurn(): boolean {
+    return this.activeTurn !== null || this.startingTurn !== null;
+  }
+
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -121,7 +126,16 @@ export class CodexSession {
   async submit(text: string): Promise<void> {
     if (!this.mainThreadId) throw new Error("Main thread is not ready");
     if (this.stopped) throw new Error("Codex session is closed");
-    const turn = await this.client.sendPrompt(this.mainThreadId, text);
+    if (this.hasActiveTurn)
+      throw new Error("Main agent already has an active turn");
+    const starting = this.client.sendPrompt(this.mainThreadId, text);
+    this.startingTurn = starting;
+    let turn: CodexTurn;
+    try {
+      turn = await starting;
+    } finally {
+      if (this.startingTurn === starting) this.startingTurn = null;
+    }
     this.activeTurn = turn;
     void turn.completed.then(
       () => {
@@ -135,7 +149,7 @@ export class CodexSession {
   }
 
   async interrupt(): Promise<void> {
-    const turn = this.activeTurn;
+    const turn = this.activeTurn ?? (await this.startingTurn);
     if (!turn) throw new Error("No active turn to interrupt");
     await this.client.interruptTurn(turn.threadId, turn.turnId);
   }

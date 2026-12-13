@@ -291,7 +291,9 @@ captures, and can be revisited when real sessions expose longer names.
 The workspace now accepts a prompt submission callback. When one is present,
 Enter or a mouse click focuses a multiline draft; Escape returns to
 the conversation. While the editor has focus, letter shortcuts such as G, C,
-I, and F are left to the textarea. Enter inserts a line and Ctrl+Enter sends.
+I, and F are left to the textarea. Enter inserts a line; Ctrl+Enter or Ctrl+D
+sends. Ctrl+D provides a control-key path when a terminal cannot distinguish
+Ctrl+Enter from Enter.
 The demo shell still shows an explicitly unavailable input when no callback is
 provided. The renderer checked a draft containing all four shortcut letters,
 mouse and keyboard focus, multiline submission, and Escape at 110×30.
@@ -299,7 +301,11 @@ mouse and keyboard focus, multiline submission, and Escape at 110×30.
 The prompt panel grows to four or five rows when enabled, depending on terminal
 height. The footer changes to a short prompt-specific hint in narrow windows.
 Live Codex submission and streamed transcript updates remain the next step;
-the callback is currently exercised with a simulated receiver.
+the callback was first exercised with a simulated receiver. A subsequent native
+Windows PTY run sent a harmless prompt with Ctrl+D, displayed the native user
+item and streamed Codex reply, and restored the terminal with Ctrl+C. This
+confirms the live data path in a PTY. Visible Windows Terminal keyboard, resize,
+and font review remain outstanding.
 
 ## Approval queue in the workspace (2026-12-12)
 

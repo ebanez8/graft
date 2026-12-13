@@ -62,7 +62,8 @@ in the repository, not simply that implementation has begun.
   - [x] Run a harmless real Windows Codex turn through the normalized session controller.
   - [x] Normalize approval details and supported actions, with explicit Codex response mapping.
   - [x] Integrate a responsive approval queue with keyboard and mouse selection and explicit actions.
-  - [ ] Connect live Codex submission, streaming, and commands.
+  - [x] Connect a development shell to real Codex submission and streamed transcript output in a Windows PTY.
+  - [ ] Add commands, rich transcript rendering, and broader live interaction checks.
 - [ ] Live, navigable agent graph and inspector.
 - [ ] Manual worker orchestration with capability-aware controls.
 - [ ] Patch attribution and integrated file review.

@@ -108,6 +108,13 @@ subscription and reduction path handles the real event sequence without
 duplicating the submitted prompt. It does not yet exercise approval responses
 or a live terminal renderer through that controller.
 
+The development CLI subsequently ran in a native Windows PTY from an ignored
+disposable directory. Enter focused Graft's editor, Ctrl+D submitted a harmless
+prompt, and the transcript displayed the native user item followed by a
+streamed `READY` assistant response. Ctrl+C restored the terminal and exited
+with code 0. This exercised the controller and OpenTUI together; it did not
+test a visible Windows Terminal window or the live approval panel.
+
 ## Next protocol experiments
 
 1. Terminate the app-server process mid-turn and verify owned-tree cleanup.

@@ -4,6 +4,7 @@ import { palette } from "../tokens.js";
 
 const keyBindings = [
   { name: "return", ctrl: true, action: "submit" },
+  { name: "d", ctrl: true, action: "submit" },
 ] satisfies KeyBinding[];
 
 export interface PromptEditorProps {

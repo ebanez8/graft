@@ -194,7 +194,7 @@ try {
   const promptRow = interactive
     .captureCharFrame()
     .split("\n")
-    .findIndex((line) => line.includes("PROMPT · Ctrl+Enter send"));
+    .findIndex((line) => line.includes("PROMPT · Ctrl+D send"));
   if (promptRow < 0) throw new Error("Prompt panel is not visible");
   await act(async () => {
     await interactive.mockMouse.click(5, promptRow + 1);
@@ -206,7 +206,7 @@ try {
   await interactive.flush();
   await act(async () => interactive.mockInput.pressEnter());
   await interactive.flush();
-  if (!interactive.captureCharFrame().includes("Ctrl+Enter send"))
+  if (!interactive.captureCharFrame().includes("Ctrl+D send"))
     throw new Error("Enter did not focus the prompt");
   await act(async () => {
     await interactive.mockInput.typeText("g c i f");

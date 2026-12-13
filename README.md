@@ -7,16 +7,26 @@ is planned after the shared architecture is stable.
 
 ## Status
 
-Milestone 1 (research and repository foundation) is complete. Milestone 2 has
-begun with a tested JSONL RPC transport. There is no installable `graft`
-command or interactive interface yet.
+Milestones 1–3 are complete. Interface exploration has produced a responsive
+session-driven workspace, and the interactive conversation milestone is in
+progress. A native Windows PTY run sent a real prompt through the Graft editor,
+displayed the streamed Codex reply, and exited cleanly. Manual orchestration,
+file attribution, persistence, packaging, and release testing are still planned.
 
 ## Development
 
-See [the roadmap](docs/roadmap.md), [the development checklist](docs/checklist.md),
-and [development setup](docs/development.md). The planned workflow is
-`graft codex` from a project directory, with Graft opening its own terminal
-interface around the Codex App Server runtime.
+After `npm.cmd install`, run the development CLI from this repository:
+
+```powershell
+npm.cmd run graft -- codex
+```
+
+It opens Graft's terminal interface in the current directory and starts the
+installed Codex App Server. To work in another directory during development,
+run `bun C:\path\to\graft\src\cli.tsx codex` from that directory. Press Enter
+to focus the editor, Ctrl+D or Ctrl+Enter to send, and Ctrl+C to interrupt a
+running turn or exit when idle. See [development setup](docs/development.md),
+[the roadmap](docs/roadmap.md), and [the checklist](docs/checklist.md).
 
 ## License
 

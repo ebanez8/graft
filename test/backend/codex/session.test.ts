@@ -201,4 +201,32 @@ describe("Codex session controller", () => {
     expect(() => session.respondToApproval(9, "deny")).toThrow("No pending");
     await session.stop();
   });
+
+  it("interrupts a turn whose start response is still pending", async () => {
+    class DelayedClient extends FakeClient {
+      releaseStart!: () => void;
+      override async sendPrompt(threadId: string): Promise<CodexTurn> {
+        await new Promise<void>((resolve) => {
+          this.releaseStart = resolve;
+        });
+        return super.sendPrompt(threadId);
+      }
+    }
+    const client = new DelayedClient();
+    const session = new CodexSession(client, "graft-early-interrupt");
+    await session.startThread("C:/workspace");
+    const submitting = session.submit("Long task");
+    expect(session.hasActiveTurn).toBe(true);
+    await expect(session.submit("Second task")).rejects.toThrow("active turn");
+    expect(session.hasActiveTurn).toBe(true);
+    const interrupting = session.interrupt();
+    client.releaseStart();
+    await submitting;
+    await interrupting;
+    expect(client.interrupts).toEqual([["main", "turn-1"]]);
+    client.complete("interrupted");
+    await Promise.resolve();
+    expect(session.hasActiveTurn).toBe(false);
+    await session.stop();
+  });
 });

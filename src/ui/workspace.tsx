@@ -360,7 +360,7 @@ export function Workspace({
           }}
         >
           <Panel
-            title={onPrompt ? "PROMPT · Ctrl+Enter send" : "PROMPT"}
+            title={onPrompt ? "PROMPT · Ctrl+D send" : "PROMPT"}
             focused={focus === "prompt"}
             height="100%"
           >
@@ -398,8 +398,8 @@ export function Workspace({
                   : "↑↓ requests · A allow once · S allow session · D deny · X cancel · P close"
                 : focus === "prompt"
                   ? width < 70
-                    ? "Ctrl+Enter send · Esc panels"
-                    : "PROMPT · Enter newline · Ctrl+Enter send · Esc panels"
+                    ? "Ctrl+D send · Esc panels"
+                    : "PROMPT · Enter newline · Ctrl+Enter / Ctrl+D send · Esc panels"
                   : narrow
                     ? width < 48
                       ? "Tab panels · G graph · I detail"
